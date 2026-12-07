@@ -97,7 +97,16 @@ def _send_game_state(active: ActiveGame) -> None:
                 for player_index, player in enumerate(game.players)
             ],
             "walls": [
-                {"row": wall.row, "col": wall.col, "orientation": wall.orientation}
+                {
+                    "row": wall.row,
+                    "col": wall.col,
+                    "orientation": wall.orientation,
+                    "color": (
+                        PLAYER_COLORS[wall.owner_index]
+                        if wall.owner_index is not None
+                        else "#c2ccd8"
+                    ),
+                }
                 for wall in game.walls
             ],
             "current_turn": game.current_turn,

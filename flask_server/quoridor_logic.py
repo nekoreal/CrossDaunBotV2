@@ -31,6 +31,7 @@ class Wall:
     row: int
     col: int
     orientation: str
+    owner_index: int | None = None
 
 
 class QuoridorGame:
@@ -153,7 +154,7 @@ class QuoridorGame:
         if not self.can_place_wall(player_index, row, col, orientation):
             return False
 
-        self.walls.append(Wall(row, col, orientation))
+        self.walls.append(Wall(row, col, orientation, player_index))
         self.players[player_index].walls -= 1
         self.players[player_index].auto_turns = 0
         self.advance_turn()

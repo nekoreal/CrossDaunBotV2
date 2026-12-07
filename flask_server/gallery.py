@@ -51,5 +51,19 @@ def resort_photo():
     return {"message": "Ошибка"}, 400
 
 
+@gallery_bp.route("/gallery/change_category")
+def change_category():
+    user = session.get("user")
+    if not user or not user.get("is_moder"): 
+            return {"message": "Недостаточно прав"}, 400
+    photo_id = request.args.get('photo_id', type=str) 
+    new_category = request.args.get('new_category', type=str) 
+
+    
+    if move_photo_to_category(photo_id=photo_id, category_name=new_category):
+        return {"message": "Отправлено на пересортировку"}, 200
+    return {"message": "Ошибка"}, 400
+
+
 
  

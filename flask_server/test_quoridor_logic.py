@@ -72,6 +72,7 @@ class QuoridorGameTests(unittest.TestCase):
     def test_legal_wall_uses_one_turn_and_blocks_both_edges(self):
         game = make_game()
         self.assertTrue(game.place_wall(0, 0, 4, "horizontal"))
+        self.assertEqual(game.walls[0].owner_index, 0)
         self.assertEqual(game.players[0].walls, 4)
         self.assertEqual(game.current_turn, 1)
         self.assertNotIn((1, 4), game.legal_moves(0))

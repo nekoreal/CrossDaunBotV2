@@ -598,7 +598,64 @@
         .lightbox-actions {
             margin-top: 10px;
             display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
             gap: 8px;
+        }
+
+        .category-dialog {
+            position: fixed;
+            inset: 0;
+            margin: auto;
+            width: min(420px, calc(100vw - 32px));
+            padding: 16px;
+            background: var(--card-bg);
+            color: var(--text-main);
+            border: 1px solid var(--border-glow);
+            border-radius: var(--radius);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+        }
+
+        .category-dialog::backdrop {
+            background: rgba(5, 7, 10, 0.7);
+        }
+
+        .category-dialog h2 {
+            margin: 0 0 10px;
+            font-size: 1rem;
+        }
+
+        .category-dialog .dropdown-list {
+            max-height: min(220px, 35vh);
+            scrollbar-width: thin;
+            scrollbar-color: #42636f transparent;
+        }
+
+        .category-dialog .dropdown-item {
+            width: 100%;
+            border: 0;
+            background: transparent;
+            overflow-wrap: anywhere;
+            text-align: left;
+        }
+
+        .category-dialog .dropdown-item:hover,
+        .category-dialog .dropdown-item:focus-visible {
+            background: rgba(0, 242, 254, 0.1);
+            color: var(--accent-cyan);
+        }
+
+        .category-dialog .toast-container {
+            position: static;
+            transform: none;
+        }
+
+        .category-dialog .toast-container:not(:empty) {
+            margin-top: 10px;
+        }
+
+        .category-dialog .toast {
+            min-width: 0;
         }
 
         .btn-action {
@@ -840,6 +897,31 @@
         <button class="lightbox-nav lightbox-next" onclick="changeLightboxImage(1)">&#10095;</button>
     </div>
 
+    {% if user and user.is_moder %}
+    <dialog class="category-dialog" id="changeCategoryDialog" aria-labelledby="changeCategoryTitle">
+        <h2 id="changeCategoryTitle">Сменить категорию</h2>
+        <form id="changeCategoryForm">
+            <div class="dropdown-search">
+                <input id="newCategoryName" type="text" aria-label="Название категории"
+                       placeholder="Введите название категории" autocomplete="off" required autofocus>
+            </div>
+            <div class="dropdown-list" id="categorySuggestions" aria-label="Подсказки категорий"></div>
+            <div class="lightbox-actions">
+                <button class="btn-action" type="submit">Отправить</button>
+                <button class="btn-action" type="button" id="cancelCategoryChange">Отмена</button>
+            </div>
+        </form>
+        <div id="confirmNewCategory" hidden>
+            <p id="newCategoryQuestion"></p>
+            <div class="lightbox-actions">
+                <button class="btn-action" type="button" id="createCategory">Да</button>
+                <button class="btn-action" type="button" id="keepChoosingCategory">Нет</button>
+            </div>
+        </div>
+        <div class="toast-container" id="categoryToastContainer" aria-live="polite"></div>
+    </dialog>
+    {% endif %}
+
     <script> 
         const IS_MODER = document.body.dataset.isModer === 'true';
 
@@ -859,6 +941,7 @@
             setupKeyboardNavigation();
             setupOutsideClick();
             setupSwipeGestures();
+            if (IS_MODER) setupCategoryDialog();
         });
 
         function escapeHtml(str) {
@@ -883,8 +966,8 @@
             loadPhotos();
         }
 
-        function showToast(message, isError = false) {
-            const container = document.getElementById('toastContainer');
+        function showToast(message, isError = false, containerId = 'toastContainer') {
+            const container = document.getElementById(containerId);
             const toast = document.createElement('div');
             toast.className = `toast ${isError ? 'error' : 'success'}`;
             toast.innerText = message;
@@ -898,14 +981,17 @@
             }, 3000);
         }
 
+        async function loadCategories() {
+            const response = await fetch('/gallery/get_categories');
+            if (!response.ok) throw new Error('Ошибка при загрузке категорий');
+
+            categoriesList = await response.json();
+            renderCategoryControls();
+        }
+
         async function initGallery() {
             try {
-                const response = await fetch('/gallery/get_categories');
-                if (!response.ok) throw new Error('Ошибка при загрузке категорий');
-                
-                categoriesList = await response.json();
-
-                renderCategoryControls();
+                await loadCategories();
                 loadPhotos();
             } catch (error) {
                 console.error('API Error:', error);
@@ -1083,6 +1169,10 @@
                 
                 currentPhotos = data.items;
                 totalPages = data.pages_total;
+                if (currentPage > totalPages) {
+                    currentPage = totalPages;
+                    return loadPhotos();
+                }
 
                 document.getElementById('photoCounter').innerText = `🖼 Фотографий: ${data.total}`;
 
@@ -1219,7 +1309,126 @@
                 resortBtn.innerHTML = '🔄 Пересортировка';
                 resortBtn.onclick = () => resortPhoto(photo.id);
                 actionsContainer.appendChild(resortBtn);
+
+                const changeCategoryBtn = document.createElement('button');
+                changeCategoryBtn.className = 'btn-action';
+                changeCategoryBtn.textContent = '📁 Сменить категорию';
+                changeCategoryBtn.onclick = () => openCategoryDialog(photo.id);
+                actionsContainer.appendChild(changeCategoryBtn);
             }
+        }
+
+        function openCategoryDialog(photoId) {
+            const dialog = document.getElementById('changeCategoryDialog');
+            dialog.dataset.photoId = photoId;
+            document.getElementById('changeCategoryForm').reset();
+            document.getElementById('changeCategoryForm').hidden = false;
+            document.getElementById('confirmNewCategory').hidden = true;
+            document.getElementById('categoryToastContainer').replaceChildren();
+            renderCategorySuggestions();
+            dialog.showModal();
+        }
+
+        function renderCategorySuggestions() {
+            const input = document.getElementById('newCategoryName');
+            const suggestions = document.getElementById('categorySuggestions');
+            const query = input.value.trim().toLowerCase();
+            suggestions.replaceChildren();
+
+            for (const { name } of categoriesList) {
+                if (!name.toLowerCase().includes(query)) continue;
+
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.className = 'dropdown-item';
+                option.textContent = name;
+                option.onclick = () => {
+                    input.value = name;
+                    input.focus();
+                    renderCategorySuggestions();
+                };
+                suggestions.appendChild(option);
+            }
+        }
+
+        function setupCategoryDialog() {
+            const dialog = document.getElementById('changeCategoryDialog');
+            const form = document.getElementById('changeCategoryForm');
+            const input = document.getElementById('newCategoryName');
+            const confirmation = document.getElementById('confirmNewCategory');
+            const createButton = document.getElementById('createCategory');
+            let pending = false;
+
+            function showForm() {
+                confirmation.hidden = true;
+                form.hidden = false;
+                input.focus();
+            }
+
+            async function sendCategory(categoryName) {
+                if (pending) return;
+                pending = true;
+                form.inert = true;
+                confirmation.inert = true;
+                document.getElementById('categoryToastContainer').replaceChildren();
+                let failureMessage = 'Ошибка при отправке запроса на сервер';
+                try {
+                    const params = new URLSearchParams({
+                        photo_id: dialog.dataset.photoId,
+                        new_category: categoryName
+                    });
+                    const response = await fetch(`/gallery/change_category?${params}`, { cache: 'no-store' });
+                    if (!response.ok) {
+                        const data = await response.json().catch(() => ({}));
+                        failureMessage = data.message || 'Не удалось сменить категорию';
+                        throw new Error(failureMessage);
+                    }
+
+                    dialog.close();
+                    closeLightbox();
+                    showToast('Категория изменена');
+                    await loadCategories().catch(() => showToast('Не удалось обновить список категорий', true));
+                    loadPhotos();
+                } catch (error) {
+                    showForm();
+                    console.error('Change Category Error:', error);
+                    showToast(failureMessage, true, 'categoryToastContainer');
+                } finally {
+                    pending = false;
+                    form.inert = false;
+                    confirmation.inert = false;
+                    if (dialog.open) input.focus();
+                }
+            }
+
+            input.addEventListener('input', renderCategorySuggestions);
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                const categoryName = categoriesList.find(({ name }) => name === input.value)?.name ?? input.value.trim();
+                if (!categoryName) {
+                    showToast('Введите название категории', true, 'categoryToastContainer');
+                    return;
+                }
+
+                if (categoriesList.some(({ name }) => name === categoryName)) {
+                    sendCategory(categoryName);
+                    return;
+                }
+
+                document.getElementById('categoryToastContainer').replaceChildren();
+                document.getElementById('newCategoryQuestion').textContent =
+                    `Вы уверены, что хотите создать новую категорию «${categoryName}»?`;
+                form.hidden = true;
+                confirmation.hidden = false;
+                createButton.onclick = () => sendCategory(categoryName);
+                document.getElementById('keepChoosingCategory').focus();
+            });
+            document.getElementById('cancelCategoryChange').onclick = () => dialog.close();
+            document.getElementById('keepChoosingCategory').onclick = showForm;
+            dialog.addEventListener('cancel', (event) => {
+                if (pending || !confirmation.hidden) event.preventDefault();
+                if (!pending && !confirmation.hidden) showForm();
+            });
         }
 
         async function resortPhoto(photoId) {
@@ -1242,6 +1451,7 @@
 
         function setupKeyboardNavigation() {
             document.addEventListener('keydown', (e) => {
+                if (document.getElementById('changeCategoryDialog')?.open) return;
                 const lightbox = document.getElementById('lightbox');
                 if (!lightbox.classList.contains('active')) return;
 
