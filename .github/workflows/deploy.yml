@@ -1,0 +1,68 @@
+name: Auto Deploy
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to server
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+
+        env:
+          PUSHED_BRANCH: ${{ github.ref_name }}
+
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          fingerprint: ${{ secrets.SSH_FINGERPRINT }}
+
+          port: 22
+          timeout: 30s
+          command_timeout: 30m
+          envs: PUSHED_BRANCH
+
+          script: |
+            set -eu
+
+            exec 9>/tmp/crossdaun-deploy.lock
+            flock 9
+
+            cd /CrossDaunBotV2
+
+            CURRENT_BRANCH=$(git branch --show-current)
+
+            echo "================================"
+            echo "Server branch: $CURRENT_BRANCH"
+            echo "GitHub branch: $PUSHED_BRANCH"
+            echo "================================"
+
+            if [ "$CURRENT_BRANCH" != "$PUSHED_BRANCH" ]; then
+              echo "Branch mismatch. Skipping deployment."
+              exit 0
+            fi
+
+            echo "Downloading updates..."
+            git pull --ff-only
+
+            echo "Building and starting Docker containers..."
+            docker compose up -d --build --remove-orphans
+
+            echo "Checking containers..."
+            docker compose ps
+
+            echo "================================"
+            echo "Deployment completed successfully"
+            echo "Commit: $(git rev-parse --short HEAD)"
+            echo "================================"
