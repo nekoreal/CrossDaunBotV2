@@ -1184,6 +1184,10 @@
             }
         }
 
+        function getPhotoCategoryName(photo) {
+            return categoriesList.find(c => String(c.category_id) === String(photo.category_id))?.name;
+        }
+
         function renderGallery() {
             const grid = document.getElementById('galleryGrid');
             grid.innerHTML = '';
@@ -1201,9 +1205,7 @@
 
                 const author = photo.photo_author || photo.author || photo.username || 'Неизвестен';
                 
-                // Находим название категории по category_id
-                const categoryObj = categoriesList.find(c => String(c.category_id) === String(photo.category_id));
-                const categoryName = categoryObj ? categoryObj.name : '';
+                const categoryName = getPhotoCategoryName(photo);
 
                 card.innerHTML = `
                     <img src="${photo.file_url}" alt="Photo #${photo.id}" loading="lazy" decoding="async">
@@ -1290,12 +1292,14 @@
             
             const author = photo.photo_author || photo.author || photo.username || 'Неизвестен';
             const date = photo.date || photo.edit_date || photo.created_at || '';
+            const categoryName = getPhotoCategoryName(photo);
 
             const captionElem = document.getElementById('lightboxCaption');
             captionElem.innerHTML = `
                 <div><strong>Фото ID: ${photo.id}</strong> (${currentLightboxIndex + 1} из ${currentPhotos.length} на странице)</div>
                 <div class="lightbox-meta">
                     <span>👤 Автор: <strong style="color: var(--accent-cyan);">${escapeHtml(author)}</strong></span>
+                    ${categoryName ? `<span>📁 Категория: <strong style="color: var(--accent-category);">${escapeHtml(categoryName)}</strong></span>` : ''}
                     ${date ? `<span>📅 Дата: <strong style="color: var(--text-main);">${escapeHtml(date)}</strong></span>` : ''}
                 </div>
             `;
