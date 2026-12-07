@@ -17,10 +17,16 @@ button{font:inherit}
 .card{background:var(--card-bg);backdrop-filter:blur(16px);border:1px solid var(--border-glow);border-radius:20px;box-shadow:0 20px 50px #0009,0 0 30px #00f2fe0d;animation:appear .5s var(--ease-out) both}
 @keyframes appear{from{opacity:0;transform:translateY(16px) scale(.99)}to{opacity:1;transform:none}}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:1px solid #ffffff12}
+.head-title{display:flex;align-items:center;gap:10px;min-width:0}
 .head h1{font-size:1.25rem;margin:0}.head p{font-size:.8rem;color:var(--text-muted);margin:4px 0 0}
 .btn-home{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:rgba(255,255,255,.05);color:var(--accent-cyan);border:1px solid rgba(0,242,254,.3);border-radius:10px;text-decoration:none;transition:all .25s ease;flex-shrink:0}
 .btn-home:hover{background:rgba(0,242,254,.15);border-color:rgba(0,242,254,.6);box-shadow:0 0 15px rgba(0,242,254,.3);color:#fff}
 .btn-home svg{width:18px;height:18px;fill:currentColor}
+.sound-toggle{cursor:pointer}
+.sound-toggle svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sound-toggle .sound-off,.sound-toggle[aria-pressed="false"] .sound-on{display:none}
+.sound-toggle[aria-pressed="false"]{color:var(--text-muted)}
+.sound-toggle[aria-pressed="false"] .sound-off{display:block}
 .btn-def{position:relative;display:inline-block;width:100%;padding:12px 20px;border-radius:12px;background:rgba(255,255,255,.05);color:#00f2fe;border:1px solid rgba(0,242,254,.3);font-size:.95rem;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;transition:all .25s cubic-bezier(.4,0,.2,1);overflow:hidden}
 .btn-def::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);transition:left .5s ease}
 .btn-def:hover:not(:disabled)::before{left:100%}
@@ -49,12 +55,13 @@ button{font:inherit}
 .player-meta{display:flex;justify-content:space-between;gap:3px;color:var(--text-muted);font-size:.68rem;margin-top:3px}
 .player-time{font-family:monospace;font-size:.75rem;color:var(--text-main);white-space:nowrap}
 .board-wrap{width:min(100%,560px);margin:0 auto}
-.board{position:relative;display:grid;width:100%;height:auto;grid-template-columns:repeat(11,minmax(0,1fr));grid-template-rows:repeat(11,minmax(0,1fr));aspect-ratio:1;border:1px solid #00f2fe44;border-radius:14px;padding:5px;background:radial-gradient(ellipse at center,#18212c,#10151d 74%);box-shadow:0 0 32px #00f2fe12,inset 0 0 25px #0008;touch-action:none;user-select:none}
+.board{position:relative;display:grid;width:100%;height:auto;grid-template-columns:repeat(11,minmax(0,1fr));grid-template-rows:repeat(11,minmax(0,1fr));aspect-ratio:1;border:1px solid #00f2fe44;border-radius:14px;padding:5px;background:radial-gradient(ellipse at center,#18212c,#10151d 74%);box-shadow:0 0 32px #00f2fe12,inset 0 0 25px #0008;touch-action:manipulation;user-select:none}
 .cell{min-width:0;min-height:0;width:100%;height:100%;aspect-ratio:1;position:relative;display:grid;place-items:center;border:1px solid #ffffff0e;background:#ffffff03;border-radius:5px;padding:0;cursor:default}
 .cell.goal:after{content:'✦';position:absolute;color:#ffb703a0;font-size:clamp(10px,2.4vw,16px);text-shadow:0 0 9px #ffb70377}
 .cell.goal{background:#ffb7030b}
-.cell.available{cursor:pointer;background:#00f2fe12;border-color:#00f2fe66;box-shadow:inset 0 0 12px #00f2fe12}
-.cell.available:after{content:'';position:absolute;width:20%;height:20%;border-radius:50%;background:#00f2fe99;box-shadow:0 0 10px #00f2fe99;animation:hintPulse 1s ease-in-out infinite alternate}
+.board:not(.wall-mode) .cell.available{cursor:pointer;background:#00f2fe12;border-color:#00f2fe66;box-shadow:inset 0 0 12px #00f2fe12}
+.board:not(.wall-mode) .cell.available:after{content:'';position:absolute;width:20%;height:20%;border-radius:50%;background:#00f2fe99;box-shadow:0 0 10px #00f2fe99;animation:hintPulse 1s ease-in-out infinite alternate}
+.board.wall-mode,.board.wall-mode .cell{cursor:crosshair}
 @keyframes hintPulse{to{transform:scale(1.45);opacity:.55}}
 .pawn{position:relative;z-index:2;display:grid;place-items:center;width:82%;height:auto;aspect-ratio:1;flex:none;border-radius:50%;padding:2px;background:conic-gradient(var(--pawn-color) var(--pawn-progress,0%),#ffffff30 0);box-shadow:0 0 14px color-mix(in srgb,var(--pawn-color) 45%,transparent);animation:pop .28s var(--ease-out) both}
 .pawn-face{position:absolute;inset:3px;display:grid;place-items:center;border:1px solid var(--pawn-color);border-radius:50%;overflow:hidden;background:#10151d;color:#fff;font-size:clamp(8px,2.3vw,16px);font-weight:900}
@@ -64,16 +71,26 @@ button{font:inherit}
 @keyframes pop{from{transform:scale(.3);opacity:.4}to{transform:scale(1);opacity:1}}
 @keyframes hop{0%{transform:scale(.72) translateY(3px)}45%{transform:scale(1.28) translateY(-5px)}100%{transform:scale(1)}}
 .wall{position:absolute;z-index:4;border-radius:6px;background:var(--wall-color,#c2ccd8);box-shadow:0 0 12px color-mix(in srgb,var(--wall-color,#c2ccd8) 55%,transparent),0 2px 6px #000a;pointer-events:none;animation:wallDrop .3s var(--ease-out) both}
-.wall.horizontal{height:clamp(5px,1.5vw,8px);transform:translateY(-50%)}
-.wall.vertical{width:clamp(5px,1.5vw,8px);transform:translateX(-50%)}
+.wall.horizontal{top:0;left:0;width:100%;height:clamp(5px,1.5vw,8px);transform:translateY(-50%)}
+.wall.vertical{top:0;left:0;width:clamp(5px,1.5vw,8px);height:100%;transform:translateX(-50%)}
 @keyframes wallDrop{from{opacity:0;filter:brightness(2);scale:.72}to{opacity:1;filter:none;scale:1}}
-.wall-preview{visibility:hidden;opacity:.92;animation:none}
-.wall-preview.pending{background:#ffb703;box-shadow:0 0 16px #ffb703aa}
-.wall-preview.valid,.wall-preview.invalid{visibility:visible}
+.wall.placed::after{content:'';position:absolute;inset:-2px;border-radius:inherit;background:#eaffff;box-shadow:0 0 14px 3px var(--wall-color);animation:wallFlash .38s ease-out both}
+@keyframes wallFlash{from{opacity:.9;scale:1}to{opacity:0;scale:1.08 1.75}}
+.wall.placed.vertical::after{animation-name:wallFlashVertical}
+@keyframes wallFlashVertical{from{opacity:.9;scale:1}to{opacity:0;scale:1.75 1.08}}
+.wall-preview{z-index:5;outline:1px solid #fff9;animation:none;transition:background-color .12s ease,box-shadow .12s ease}
+.wall-preview.pending{background:var(--warning);box-shadow:0 0 16px #ffb703aa}
 .wall-preview.valid{background:#00e676;box-shadow:0 0 16px #00e676aa}
-.wall-preview.invalid{background:#ff4545;box-shadow:0 0 16px #ff4545bb}
+.wall-preview.invalid{background:#ff4545;outline-style:dashed;box-shadow:0 0 16px #ff4545bb}
 .toolbar{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap;margin:15px 0 0}
-.tool{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 13px;touch-action:none;cursor:grab}
+.tool{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 13px;cursor:pointer}
+.wall-tool{display:none;min-height:44px;touch-action:none;cursor:grab}
+.wall-tool.selected{cursor:grabbing}
+.board.wall-aim,.board.wall-aim .cell{cursor:crosshair}
+.wall-in-hand{position:fixed;z-index:12;pointer-events:none;transform:translate(-50%,-50%);border-radius:6px;background:var(--accent-cyan);box-shadow:0 0 14px #00f2fe99}
+.wall-in-hand.horizontal{width:clamp(45px,16vw,70px);height:7px}
+.wall-in-hand.vertical{height:clamp(45px,16vw,70px);width:7px}
+@media(hover:none),(pointer:coarse){.wall-tool{display:inline-flex}}
 .tool.selected{border-color:var(--accent-cyan);background:rgba(0,242,254,.15);box-shadow:0 0 15px rgba(0,242,254,.25)}
 .tool.surrender{color:var(--danger);border-color:rgba(255,85,85,.35)}
 .tool.surrender:hover:not(:disabled){background:rgba(255,85,85,.15);border-color:var(--danger);box-shadow:0 0 20px rgba(255,85,85,.25)}
@@ -85,20 +102,31 @@ button{font:inherit}
 .wall-icon.vertical{width:8px;height:23px}
 .walls-left{font-family:monospace;color:var(--accent-cyan);font-size:.78rem}
 .hint{text-align:center;color:var(--text-muted);font-size:.78rem;line-height:1.5;margin:12px 0 0}
+.hint.wall-invalid{color:#ff9090}
 .result{display:none;margin:15px auto 0;padding:15px;text-align:center;border-radius:14px;border:1px solid #ffb70366;background:#ffb7030e;font-weight:800;color:var(--warning);animation:appear .4s ease both}
 .result.show{display:block}
 .notice{position:fixed;left:50%;top:16px;z-index:10;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:11px 16px;border:1px solid #ff555577;border-radius:12px;background:#12161ff2;color:#fff;box-shadow:0 8px 28px #0008;animation:appear .2s ease both}
 .hidden{display:none!important}
 @media(max-width:650px){body{padding:8px 6px;align-items:flex-start}.head{padding:14px}.content{padding:12px 8px}.player-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.player{padding:7px 6px}.avatar-ring{width:36px;height:auto;flex-basis:36px}.board{gap:0;padding:3px;border-radius:10px}.cell{border-radius:3px}.wall{border-radius:4px}.tool{padding:9px 10px;font-size:.82rem}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){.wall-preview{transition:none}.wall.placed::after{display:none}}
 </style>
 </head>
 <body>
 <div class="glow a"></div><div class="glow b"></div>
 <main class="layout card">
   <header class="head">
-    <div><h1>👑 Царь горы</h1><p>Коридор на четверых · первым доберись до центра</p></div>
-    <a href="/" class="btn-home" title="На главную"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></a>
+    <div class="head-title">
+      <a href="/" class="btn-home" title="На главную" aria-label="На главную"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></a>
+      <div><h1>👑 Царь горы</h1><p>Коридор на четверых · первым доберись до центра</p></div>
+    </div>
+    <button class="btn-home sound-toggle" id="soundToggle" type="button" aria-label="Звук" aria-pressed="true" title="Выключить звук">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 9v6h4l5 4V5L8 9H4z"/>
+        <path class="sound-on" d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/>
+        <path class="sound-off" d="m17 10 4 4m0-4-4 4"/>
+      </svg>
+    </button>
   </header>
   <section class="content">
     <div class="status" id="status">Подключаемся к столу…</div>
@@ -114,15 +142,15 @@ button{font:inherit}
       <div class="board-wrap">
         <div class="board" id="board" aria-label="Игровая доска 11 на 11"></div>
         <div class="toolbar" id="toolbar">
-          <button class="btn-def tool" type="button" data-orientation="horizontal" aria-label="Перетащить горизонтальную стену">
+          <button class="btn-def tool wall-tool" type="button" data-orientation="horizontal" aria-pressed="false">
             <span class="wall-icon"></span><span>Горизонтальная</span><span class="walls-left" id="horizontalCount"></span>
           </button>
-          <button class="btn-def tool" type="button" data-orientation="vertical" aria-label="Перетащить вертикальную стену">
+          <button class="btn-def tool wall-tool" type="button" data-orientation="vertical" aria-pressed="false">
             <span class="wall-icon vertical"></span><span>Вертикальная</span><span class="walls-left" id="verticalCount"></span>
           </button>
           <button class="btn-def tool surrender" id="surrender" type="button">Сдаться</button>
         </div>
-        <p class="hint" id="hint">Перетащите стену на доску или выберите клетку для хода. Стена не должна перекрывать путь к центру.</p>
+        <p class="hint" id="hint"></p>
         <div class="result" id="result"></div>
       </div>
     </section>
@@ -131,11 +159,71 @@ button{font:inherit}
 <script>
 const socket = io('/quoridor');
 const $ = id => document.getElementById(id);
-let state = null, lobby = {waiting: []}, selectedOrientation = null, dragOrientation = null, clock = null, queueActive = true;
-let previousPositions = null, previousWalls = new Set(), previewWall = null, previewCellKey = null;
-let previewSequence = 0, previewValid = null, lastPointer = null;
+const board = $('board');
+const wallTools = document.querySelectorAll('.wall-tool');
+const touchPreferred = matchMedia('(hover: none), (pointer: coarse)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let state = null, lobby = {waiting: []}, clock = null, queueActive = true;
+let previousPositions = null, previousWalls = new Set();
+let drag = null, preview = null, previewSequence = 0, submittingWall = false;
+let audioContext, soundOn = true, lastTick = -Infinity;
+try { soundOn = localStorage.getItem('quoridor.sound') !== 'off'; } catch {}
 const escInitial = name => Array.from(name || '?')[0].toUpperCase();
 const formatTime = seconds => `00:${String(seconds).padStart(2, '0')}`;
+
+function unlockSound() {
+  if (!soundOn || !window.AudioContext) return;
+  audioContext ??= new AudioContext();
+  if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+}
+
+function playSound(kind) {
+  if (!soundOn || audioContext?.state !== 'running') return;
+  const now = audioContext.currentTime;
+  if (kind === 'tick') {
+    if (now - lastTick < .085) return;
+    lastTick = now;
+  }
+  const tones = {
+    tick: [{offset: 0, start: 760, end: 410, duration: .042, volume: .035}],
+    wall: [{offset: 0, start: 265, end: 105, duration: .12, volume: .12}],
+    pawn: [
+      {offset: 0, start: 490, end: 340, duration: .043, volume: .05},
+      {offset: .055, start: 335, end: 195, duration: .066, volume: .075},
+    ],
+  };
+  for (const tone of tones[kind]) {
+    const start = now + tone.offset;
+    const end = start + tone.duration;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(tone.start, start);
+    oscillator.frequency.exponentialRampToValueAtTime(tone.end, end);
+    gain.gain.setValueAtTime(.001, start);
+    gain.gain.exponentialRampToValueAtTime(tone.volume, start + .003);
+    gain.gain.exponentialRampToValueAtTime(.001, end);
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start(start);
+    oscillator.stop(end);
+  }
+}
+
+function updateSoundButton() {
+  $('soundToggle').setAttribute('aria-pressed', String(soundOn));
+  $('soundToggle').title = soundOn ? 'Выключить звук' : 'Включить звук';
+}
+
+for (const type of ['pointerdown', 'pointerup', 'keydown']) {
+  document.addEventListener(type, unlockSound, {capture: true});
+}
+$('soundToggle').addEventListener('click', () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem('quoridor.sound', soundOn ? 'on' : 'off'); } catch {}
+  updateSoundButton();
+  if (soundOn) unlockSound();
+});
+updateSoundButton();
 
 socket.on('connect', () => {
   queueActive = true;
@@ -143,16 +231,42 @@ socket.on('connect', () => {
   socket.emit('queue_join');
 });
 socket.on('connect_error', () => { $('status').textContent = 'Не удалось подключиться. Обновите страницу.'; });
-socket.on('lobby_state', value => { lobby = value; renderLobby(); });
-socket.on('game_state', value => { state = value; renderGame(); });
-socket.on('wall_preview_result', value => {
-  if (!previewWall || value.seq !== previewSequence) return;
-  previewValid = value.valid;
-  previewWall.classList.remove('pending');
-  previewWall.classList.toggle('valid', value.valid);
-  previewWall.classList.toggle('invalid', !value.valid);
+socket.on('disconnect', () => {
+  submittingWall = false;
+  previousPositions = null;
+  previousWalls = new Set();
+  cancelWallSelection();
 });
-socket.on('alert', value => showNotice(value.message || 'Не удалось выполнить действие'));
+socket.on('lobby_state', value => { lobby = value; renderLobby(); });
+socket.on('game_state', value => {
+  submittingWall = false;
+  cancelWallSelection();
+  state = value;
+  renderGame();
+});
+socket.on('wall_preview_result', value => {
+  if (!preview || value.seq !== previewSequence) return;
+  preview.valid = value.valid;
+  preview.element.classList.remove('pending');
+  preview.element.classList.add(value.valid ? 'valid' : 'invalid');
+  if (preview.placeWhenValid && value.valid) submitWall();
+  else {
+    if (preview.placeWhenValid && phoneControls()) {
+      cancelWallSelection();
+      showNotice('Здесь стену поставить нельзя');
+      return;
+    }
+    preview.placeWhenValid = false;
+    renderWallControls();
+  }
+});
+socket.on('alert', value => {
+  if (submittingWall) {
+    submittingWall = false;
+    cancelWallSelection();
+  }
+  showNotice(value.message || 'Не удалось выполнить действие');
+});
 
 function showNotice(message) {
   const notice = document.createElement('div');
@@ -252,7 +366,6 @@ function renderPlayers() {
 }
 
 function renderBoard() {
-  const board = $('board');
   board.replaceChildren();
   const legal = new Set(state.legal_moves.map(cell => `${cell[0]}-${cell[1]}`));
   for (let row = 0; row < 11; row++) {
@@ -293,21 +406,29 @@ function renderBoard() {
     }
   }
   const newWalls = new Set();
+  let wallPlaced = false;
   state.walls.forEach(wall => {
     const key = `${wall.row}-${wall.col}-${wall.orientation}`;
     newWalls.add(key);
     const element = document.createElement('div');
     element.className = `wall ${wall.orientation}`;
     element.style.setProperty('--wall-color', wall.color || '#c2ccd8');
-    if (previousWalls.has(key)) element.style.animation = 'none';
+    if (!previousPositions || previousWalls.has(key)) element.style.animation = 'none';
+    else {
+      element.classList.add('placed');
+      wallPlaced = true;
+    }
     positionWall(element, wall.row, wall.col, wall.orientation);
     board.appendChild(element);
   });
+  const pawnMoved = previousPositions && state.players.some((player, index) => {
+    const previous = previousPositions[index];
+    return previous && (previous[0] !== player.row || previous[1] !== player.col);
+  });
+  if (wallPlaced) playSound('wall');
+  if (pawnMoved) playSound('pawn');
   previousWalls = newWalls;
   previousPositions = state.players.map(player => [player.row, player.col]);
-  if ((dragOrientation || selectedOrientation) && lastPointer) {
-    updatePreview(lastPointer.x, lastPointer.y);
-  }
 }
 
 function renderGame() {
@@ -341,17 +462,7 @@ function renderGame() {
         $('result').appendChild(row);
       });
   }
-  $('hint').textContent = myTurn
-    ? 'Перетащите стену на доску или выберите подсвеченную клетку. Стена должна оставлять путь к центру каждому игроку.'
-    : state.finished ? 'Партия завершена. Чтобы сыграть ещё раз, нажмите «Сыграть снова».'
-      : 'Смотрите за ходом соперника. Четыре автохода подряд приводят к сдаче; на переподключение даётся 30 секунд.';
-  $('horizontalCount').textContent = `×${state.players[state.my_index].walls}`;
-  $('verticalCount').textContent = `×${state.players[state.my_index].walls}`;
-  document.querySelectorAll('.tool[data-orientation]').forEach(button => {
-    const disabled = !myTurn || state.players[state.my_index].walls === 0;
-    button.disabled = disabled;
-    button.classList.toggle('selected', selectedOrientation === button.dataset.orientation);
-  });
+  renderWallControls();
   $('surrender').disabled = state.finished || !state.players[state.my_index].active;
   if (state.finished) {
     const again = document.createElement('button');
@@ -402,158 +513,257 @@ function startClock() {
   clock = setInterval(update, 100);
 }
 
-function cellAt(x, y) {
-  const cell = document.elementFromPoint(x, y)?.closest('.cell');
-  if (!cell || !$('board').contains(cell)) return null;
-  return {
-    row: Math.min(9, Number(cell.dataset.row)),
-    col: Math.min(9, Number(cell.dataset.col)),
-  };
+function isMyTurn() {
+  return socket.connected && state && !state.finished && state.winner === null
+    && state.current_turn === state.my_index && state.players[state.my_index].active;
+}
+
+function canSelectWall() {
+  return isMyTurn() && state.players[state.my_index].walls > 0;
+}
+
+function renderWallControls() {
+  if (!state) return;
+  const wallsLeft = state.players[state.my_index].walls;
+  for (const id of ['horizontalCount', 'verticalCount']) $(id).textContent = `×${wallsLeft}`;
+  wallTools.forEach(button => {
+    const selected = drag?.button === button;
+    button.disabled = !canSelectWall() || submittingWall;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+
+  board.classList.toggle('wall-mode', Boolean(drag));
+  board.classList.toggle('wall-aim', Boolean(preview));
+  const hint = $('hint');
+  hint.classList.toggle('wall-invalid', preview?.valid === false);
+  if (!socket.connected) hint.textContent = 'Восстанавливаем соединение…';
+  else if (state.finished) hint.textContent = 'Партия завершена. Можно сыграть снова.';
+  else if (!isMyTurn()) hint.textContent = 'Четыре автохода подряд приводят к сдаче. На переподключение даётся 30 секунд.';
+  else if (submittingWall) hint.textContent = 'Ставим стену…';
+  else if (preview?.valid === false) hint.textContent = 'Здесь стену поставить нельзя.';
+  else if (drag) hint.textContent = preview ? 'Отпустите, чтобы поставить стену.' : 'Перетащите стену на поле.';
+  else if (preview?.placeWhenValid) hint.textContent = 'Проверяем место…';
+  else if (!wallsLeft) hint.textContent = 'Стенки закончились. Выберите подсвеченную клетку для хода.';
+  else if (phoneControls()) hint.textContent = 'Перетащите горизонтальную или вертикальную стену на поле.';
+  else hint.textContent = 'Нажмите на подсвеченную клетку для хода или щёлкните, когда появится предпросмотр стены.';
+}
+
+function phoneControls() {
+  return touchPreferred.matches;
 }
 
 function wallAnchorAt(x, y, orientation) {
-  const board = $('board');
-  const firstCell = board.querySelector('.cell[data-row="0"][data-col="0"]');
-  const lastCell = board.querySelector('.cell[data-row="10"][data-col="10"]');
-  if (!firstCell || !lastCell) return null;
+  const first = board.firstElementChild.getBoundingClientRect();
+  const last = board.children[120].getBoundingClientRect();
+  if (x < first.left || x > last.right || y < first.top || y > last.bottom) return null;
 
-  const firstRect = firstCell.getBoundingClientRect();
-  const lastRect = lastCell.getBoundingClientRect();
-  if (x < firstRect.left || x > lastRect.right || y < firstRect.top || y > lastRect.bottom) {
-    return null;
+  const cellWidth = (last.right - first.left) / 11;
+  const cellHeight = (last.bottom - first.top) / 11;
+  const xInCells = (x - first.left) / cellWidth;
+  const yInCells = (y - first.top) / cellHeight;
+  const gridLine = value => Math.max(1, Math.min(10, Math.round(value)));
+  const rowLine = gridLine(yInCells);
+  const colLine = gridLine(xInCells);
+
+  if (!orientation) {
+    const horizontalDistance = Math.abs(yInCells - rowLine) * cellHeight;
+    const verticalDistance = Math.abs(xInCells - colLine) * cellWidth;
+    // A small margin at intersections keeps the preview from flipping with tiny mouse movements.
+    const previousOrientation = preview?.wall.orientation;
+    orientation = previousOrientation && Math.abs(horizontalDistance - verticalDistance) < 3
+      ? previousOrientation
+      : horizontalDistance <= verticalDistance ? 'horizontal' : 'vertical';
   }
-
-  const hoveredCell = document.elementFromPoint(x, y)?.closest('.cell');
-  if (hoveredCell && board.contains(hoveredCell) && hoveredCell.classList.contains('available')) {
-    return null;
-  }
-
-  const row = Math.max(0, Math.min(9, Math.round((y - firstRect.top) / firstRect.height - 0.5)));
-  const col = Math.max(0, Math.min(9, Math.round((x - firstRect.left) / firstRect.width - 0.5)));
-  return {row, col, orientation};
+  return {row: rowLine - 1, col: colLine - 1, orientation};
 }
 
-function placeDraggedWall(x, y) {
-  if (!dragOrientation) return false;
-  return placeWallAt(x, y, dragOrientation);
-}
-
-function placeWallAt(x, y, orientation) {
-  if (!state || state.current_turn !== state.my_index || state.winner !== null) return false;
-  const wall = wallAnchorAt(x, y, orientation);
-  if (!wall) return false;
-  const key = `${wall.orientation}-${wall.row}-${wall.col}`;
-  if (key === previewCellKey && previewValid === false) {
-    showNotice('Эту стену здесь поставить нельзя');
-    return false;
-  }
-  socket.emit('place_wall', wall);
-  selectedOrientation = null;
-  document.querySelectorAll('.tool[data-orientation]').forEach(button => button.classList.remove('selected'));
-  return true;
-}
-
-document.querySelectorAll('.tool[data-orientation]').forEach(button => {
-  button.addEventListener('pointerdown', event => {
-    if (button.disabled) return;
-    dragOrientation = button.dataset.orientation;
-    selectedOrientation = dragOrientation;
-    event.preventDefault();
-    updatePreview(event.clientX, event.clientY);
+function isOverPlacedWall(x, y) {
+  return Array.from(board.querySelectorAll('.wall:not(.wall-preview)')).some(wall => {
+    const rect = wall.getBoundingClientRect();
+    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
   });
-  button.addEventListener('click', () => {
-    selectedOrientation = button.dataset.orientation;
-    document.querySelectorAll('.tool[data-orientation]').forEach(item =>
-      item.classList.toggle('selected', item === button));
-  });
-});
+}
 
-function updatePreview(x, y) {
-  lastPointer = {x, y};
-  const orientation = dragOrientation || selectedOrientation;
-  const wall = orientation && wallAnchorAt(x, y, orientation);
-  const board = $('board');
-  if (!wall) {
-    if (previewWall) previewWall.style.visibility = 'hidden';
-    if (previewCellKey !== null) previewSequence += 1;
-    previewCellKey = null;
-    previewValid = null;
-    return;
-  }
+function isMoveCellInterior(cell, x, y) {
+  if (!cell?.classList.contains('available')) return false;
+  const rect = cell.getBoundingClientRect();
+  const edge = Math.min(8, rect.width * 0.18);
+  return x > rect.left + edge && x < rect.right - edge && y > rect.top + edge && y < rect.bottom - edge;
+}
 
-  const key = `${wall.orientation}-${wall.row}-${wall.col}`;
-  if (!previewWall || previewWall.dataset.orientation !== orientation) {
-    clearWallPreview();
-    previewWall = document.createElement('div');
-    previewWall.className = `wall wall-preview ${orientation}`;
-    previewWall.dataset.orientation = orientation;
-  }
-  if (!previewWall.isConnected) board.appendChild(previewWall);
-  if (key === previewCellKey) {
-    return;
-  }
+function showWallPreview(wall) {
+  const current = preview?.wall;
+  if (current && current.row === wall.row && current.col === wall.col && current.orientation === wall.orientation) return;
 
-  previewCellKey = key;
-  previewValid = null;
-  previewWall.style.visibility = 'visible';
-  previewWall.classList.remove('valid', 'invalid');
-  previewWall.classList.add('pending');
-  positionWall(previewWall, wall.row, wall.col, orientation);
+  const element = preview?.element ?? document.createElement('div');
+  let startRect, startRotation;
+  if (current && !reducedMotion.matches) {
+    startRect = element.getBoundingClientRect();
+    startRotation = parseFloat(getComputedStyle(element).rotate) || 0;
+  }
+  preview?.motion?.cancel();
+  element.className = `wall wall-preview pending ${wall.orientation}`;
+  positionWall(element, wall.row, wall.col, wall.orientation);
+  if (!current) board.appendChild(element);
+
+  let motion;
+  if (startRect) {
+    const endRect = element.getBoundingClientRect();
+    const dx = startRect.left + startRect.width / 2 - endRect.left - endRect.width / 2;
+    const dy = startRect.top + startRect.height / 2 - endRect.top - endRect.height / 2;
+    const turn = current.orientation === wall.orientation ? 0 : wall.orientation === 'vertical' ? -90 : 90;
+    motion = element.animate(
+      [
+        {translate: `${dx}px ${dy}px`, rotate: `${startRotation + turn}deg`},
+        {translate: '0px 0px', rotate: '0deg'},
+      ],
+      {duration: 125, easing: 'cubic-bezier(.22,.8,.32,1)'},
+    );
+  }
   previewSequence += 1;
+  preview = {wall, element, motion, valid: null, placeWhenValid: false};
+  if (current) playSound('tick');
+  renderWallControls();
   socket.emit('preview_wall', {...wall, seq: previewSequence});
 }
 
 function clearWallPreview() {
-  previewWall?.remove();
-  previewWall = null;
-  previewCellKey = null;
-  previewValid = null;
+  preview?.motion?.cancel();
+  preview?.element.remove();
+  preview = null;
   previewSequence += 1;
 }
 
-function positionWall(element, row, col, orientation) {
-  const boardRect = $('board').getBoundingClientRect();
-  const firstCell = $('board').querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
-  const cellRect = firstCell.getBoundingClientRect();
-  if (orientation === 'horizontal') {
-    element.style.left = `${cellRect.left - boardRect.left}px`;
-    element.style.top = `${cellRect.bottom - boardRect.top}px`;
-    element.style.width = `${cellRect.width * 2}px`;
-  } else {
-    element.style.left = `${cellRect.right - boardRect.left}px`;
-    element.style.top = `${cellRect.top - boardRect.top}px`;
-    element.style.height = `${cellRect.height * 2}px`;
+function releaseWallHandle() {
+  if (!drag) return;
+  const {button, pointerId, floatingWall} = drag;
+  drag = null;
+  floatingWall.remove();
+  if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
+}
+
+function cancelWallSelection() {
+  releaseWallHandle();
+  clearWallPreview();
+  renderWallControls();
+}
+
+function submitWall() {
+  if (!canSelectWall() || submittingWall || preview?.valid !== true) return;
+  submittingWall = true;
+  renderWallControls();
+  socket.emit('place_wall', preview.wall);
+}
+
+function commitPreview() {
+  if (preview?.valid === true) submitWall();
+  else if (preview?.valid === null) {
+    preview.placeWhenValid = true;
+    renderWallControls();
   }
 }
 
-document.addEventListener('pointermove', event => {
-  if (dragOrientation || selectedOrientation) updatePreview(event.clientX, event.clientY);
-});
-document.addEventListener('pointerup', event => {
-  if (!dragOrientation) return;
-  const placed = placeDraggedWall(event.clientX, event.clientY);
-  if (placed) {
-    event.preventDefault();
-    event.stopPropagation();
+function positionWall(element, row, col, orientation) {
+  element.style.gridArea = orientation === 'horizontal'
+    ? `${row + 2} / ${col + 1} / span 1 / span 2`
+    : `${row + 1} / ${col + 2} / span 2 / span 1`;
+}
+
+function moveDraggedWall(event) {
+  if (drag?.pointerId !== event.pointerId) return;
+  const aimX = event.clientX;
+  const aimY = event.clientY - 36;
+  drag.moved ||= Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 6;
+  const wall = drag.moved ? wallAnchorAt(aimX, aimY, drag.orientation) : null;
+  drag.floatingWall.classList.toggle('hidden', Boolean(wall));
+  if (wall) showWallPreview(wall);
+  else {
+    drag.floatingWall.style.left = `${aimX}px`;
+    drag.floatingWall.style.top = `${aimY}px`;
+    if (preview) {
+      clearWallPreview();
+      renderWallControls();
+    }
   }
-  clearWallPreview();
-  dragOrientation = null;
-  lastPointer = null;
+}
+
+wallTools.forEach(button => {
+  button.addEventListener('pointerdown', event => {
+    if (!phoneControls() || !canSelectWall() || event.button !== 0 || drag || submittingWall || preview?.placeWhenValid) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    const orientation = button.dataset.orientation;
+    const floatingWall = document.createElement('div');
+    floatingWall.className = `wall-in-hand ${orientation}`;
+    floatingWall.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(floatingWall);
+    drag = {
+      button, pointerId: event.pointerId, orientation, floatingWall,
+      startX: event.clientX, startY: event.clientY, moved: false,
+    };
+    moveDraggedWall(event);
+    renderWallControls();
+  });
+  button.addEventListener('pointermove', moveDraggedWall);
+  button.addEventListener('pointerup', event => {
+    if (drag?.pointerId !== event.pointerId) return;
+    moveDraggedWall(event);
+    releaseWallHandle();
+    if (!preview || preview.valid === false) {
+      if (preview) showNotice('Здесь стену поставить нельзя');
+      cancelWallSelection();
+    } else commitPreview();
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, event => {
+      if (drag?.pointerId === event.pointerId) cancelWallSelection();
+    });
+  }
 });
 
-$('board').addEventListener('click', event => {
+touchPreferred.addEventListener('change', cancelWallSelection);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !submittingWall) cancelWallSelection();
+});
+
+board.addEventListener('pointermove', event => {
+  if (phoneControls() || event.pointerType !== 'mouse' || !canSelectWall()
+    || submittingWall || preview?.placeWhenValid) return;
+  const x = event.clientX, y = event.clientY;
   const cell = event.target.closest('.cell');
-  if (!cell || !state || state.current_turn !== state.my_index || state.winner !== null) return;
-  const row = Number(cell.dataset.row), col = Number(cell.dataset.col);
-  if (selectedOrientation) {
-    placeWallAt(event.clientX, event.clientY, selectedOrientation);
-    selectedOrientation = null;
-    document.querySelectorAll('.tool[data-orientation]').forEach(button => button.classList.remove('selected'));
+  const wall = isMoveCellInterior(cell, x, y) || isOverPlacedWall(x, y) ? null : wallAnchorAt(x, y);
+  if (wall) showWallPreview(wall);
+  else if (preview) {
     clearWallPreview();
-    lastPointer = null;
-    return;
+    renderWallControls();
   }
-  if (cell.classList.contains('available')) socket.emit('move', {row, col});
+});
+board.addEventListener('pointerleave', () => {
+  if (!phoneControls() && preview && !submittingWall && !preview.placeWhenValid) {
+    clearWallPreview();
+    renderWallControls();
+  }
+});
+
+board.addEventListener('click', event => {
+  if (!isMyTurn() || drag || submittingWall || preview?.placeWhenValid) return;
+  const cell = event.target.closest('.cell');
+  if (!phoneControls() && event.detail > 0) {
+    const x = event.clientX, y = event.clientY;
+    if (isOverPlacedWall(x, y)) return;
+    if (canSelectWall() && !isMoveCellInterior(cell, x, y)) {
+      const wall = wallAnchorAt(x, y);
+      if (wall) {
+        showWallPreview(wall);
+        commitPreview();
+      }
+      return;
+    }
+  }
+  if (cell?.classList.contains('available')) {
+    socket.emit('move', {row: Number(cell.dataset.row), col: Number(cell.dataset.col)});
+  }
 });
 
 $('surrender').addEventListener('click', () => {

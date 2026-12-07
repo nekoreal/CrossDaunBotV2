@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Коридор · демоверсия</title>
+
+<script>
+function io() {
+  const listeners = new Map();
+  const colors = ['#00f2fe', '#ff4e9d', '#ffb703', '#9d4edd'];
+  let pawns, walls;
+  const directions = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+
+  function publish(placedWall = null) {
+    const {row, col} = pawns[0];
+    const legalMoves = directions.map(([dr, dc]) => [row + dr, col + dc])
+      .filter(([r, c]) => r >= 0 && r < 11 && c >= 0 && c < 11
+        && !pawns.some(pawn => pawn.row === r && pawn.col === c)
+        && !walls.some(wall => r !== row
+          ? wall.orientation === 'horizontal' && wall.row === Math.min(row, r) && col >= wall.col && col <= wall.col + 1
+          : wall.orientation === 'vertical' && wall.col === Math.min(col, c) && row >= wall.row && row <= wall.row + 1));
+    listeners.get('game_state')({
+      players: pawns, walls, placed_wall: placedWall, legal_moves: legalMoves, current_turn: 0, my_index: 0,
+      deadline: Date.now() / 1000 + 20, winner: null, finished: false, turn_seconds: 20,
+    });
+    clearInterval(clock);
+    $('status').textContent = 'Ваш ход · демо без таймера';
+  }
+
+  function reset() {
+    const names = ['Алекс', 'Мира', 'Даня', 'Лена'];
+    pawns = [[2, 5], [5, 8], [8, 5], [5, 2]].map(([row, col], index) => ({
+      row, col, username: names[index], walls: 5, active: true, place: null,
+      auto_turns: 0, reconnect_deadline: null, color: colors[index],
+    }));
+    walls = [
+      {row: 3, col: 4, orientation: 'horizontal', color: colors[1]},
+      {row: 5, col: 6, orientation: 'vertical', color: colors[2]},
+      {row: 6, col: 3, orientation: 'horizontal', color: colors[3]},
+    ];
+    cancelWallSelection();
+    publish();
+  }
+
+  const fits = ({row, col, orientation}) => pawns[0].walls > 0 && row >= 0 && row < 10 && col >= 0 && col < 10
+    && !walls.some(wall => wall.orientation !== orientation
+      ? wall.row === row && wall.col === col
+      : orientation === 'horizontal'
+        ? wall.row === row && Math.abs(wall.col - col) < 2
+        : wall.col === col && Math.abs(wall.row - row) < 2);
+
+  queueMicrotask(() => {
+    $('demoReset').addEventListener('click', reset);
+    $('demoPhone').addEventListener('click', () => {
+      demoPhone = !demoPhone;
+      $('demoPhone').setAttribute('aria-pressed', String(demoPhone));
+      $('demoPhone').textContent = demoPhone ? 'Вернуть вид ПК' : 'Примерить вид телефона';
+      document.body.classList.toggle('demo-phone', demoPhone);
+      cancelWallSelection();
+    });
+    reset();
+  });
+
+  return {
+    connected: true,
+    on: (name, handler) => listeners.set(name, handler),
+    emit(name, data) {
+      if (name === 'preview_wall') {
+        setTimeout(() => listeners.get('wall_preview_result')({seq: data.seq, valid: fits(data)}), 35);
+      } else if (name === 'place_wall' && fits(data)) {
+        walls = [...walls, {...data, color: colors[0]}];
+        pawns[0].walls -= 1;
+        playSound('wall');
+        publish(data);
+      } else if (name === 'move') {
+        Object.assign(pawns[0], data);
+        playSound('pawn');
+        publish();
+      }
+    },
+  };
+}
+let demoPhone = false;
+</script>
+<style>
+:root{--bg-primary:#0a0c10;--card-bg:rgba(18,22,31,.78);--accent-cyan:#00f2fe;--accent-purple:#9d4edd;--text-main:#f0f4f8;--text-muted:#8a99ad;--border-glow:rgba(0,242,254,.15);--warning:#ffb703;--success:#00e676;--danger:#ff5555;--ease-out:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,sans-serif}
+body{margin:0;min-height:100vh;padding:24px 12px;color:var(--text-main);background:var(--bg-primary);display:flex;justify-content:center;overflow-x:hidden}
+button{font:inherit}
+.glow{position:fixed;z-index:-1;pointer-events:none;width:420px;height:420px;filter:blur(70px);border-radius:50%;opacity:.18}
+.glow.a{top:-120px;left:8%;background:var(--accent-purple)}.glow.b{right:4%;bottom:-160px;background:var(--accent-cyan)}
+.layout{width:min(100%,760px);position:relative}
+.card{background:var(--card-bg);backdrop-filter:blur(16px);border:1px solid var(--border-glow);border-radius:20px;box-shadow:0 20px 50px #0009,0 0 30px #00f2fe0d;animation:appear .5s var(--ease-out) both}
+@keyframes appear{from{opacity:0;transform:translateY(16px) scale(.99)}to{opacity:1;transform:none}}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:1px solid #ffffff12}
+.head h1{font-size:1.25rem;margin:0}.head p{font-size:.8rem;color:var(--text-muted);margin:4px 0 0}
+.btn-home{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:rgba(255,255,255,.05);color:var(--accent-cyan);border:1px solid rgba(0,242,254,.3);border-radius:10px;text-decoration:none;transition:all .25s ease;flex-shrink:0}
+.btn-home:hover{background:rgba(0,242,254,.15);border-color:rgba(0,242,254,.6);box-shadow:0 0 15px rgba(0,242,254,.3);color:#fff}
+.btn-home svg{width:18px;height:18px;fill:currentColor}
+.btn-def{position:relative;display:inline-block;width:100%;padding:12px 20px;border-radius:12px;background:rgba(255,255,255,.05);color:#00f2fe;border:1px solid rgba(0,242,254,.3);font-size:.95rem;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;transition:all .25s cubic-bezier(.4,0,.2,1);overflow:hidden}
+.btn-def::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);transition:left .5s ease}
+.btn-def:hover:not(:disabled)::before{left:100%}
+.btn-def:hover:not(:disabled){background:rgba(0,242,254,.15);border-color:rgba(0,242,254,.6);box-shadow:0 0 20px rgba(0,242,254,.25)}
+.btn-def:active:not(:disabled){transform:scale(.98)}
+.btn-def:disabled{opacity:.35;cursor:not-allowed}
+.content{padding:18px}
+.status{text-align:center;min-height:26px;margin:0 0 14px;color:var(--accent-cyan);font-weight:700}
+.queue{max-width:520px;margin:28px auto;text-align:center;padding:24px 20px}
+.queue h2{margin:0 0 8px;font-size:1.3rem}.queue p{margin:0;color:var(--text-muted);line-height:1.5}
+.queue-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0}
+.queue-slot{min-width:0;padding:12px 5px;border:1px solid #ffffff14;background:#ffffff05;border-radius:14px;color:var(--text-muted);font-size:.75rem}
+.queue-slot .avatar-ring{margin:0 auto 7px}
+.queue-slot.filled{border-color:#00f2fe44;color:var(--text-main)}
+.player-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0 0 16px}
+.player{min-width:0;display:flex;align-items:center;gap:8px;padding:9px 8px;border:1px solid #ffffff12;border-radius:14px;background:#ffffff04;transition:border-color .2s,box-shadow .2s,background .2s}
+.player.active{border-color:var(--player-color);background:color-mix(in srgb,var(--player-color) 9%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--player-color) 28%,transparent)}
+.player.mine:not(.active){border-color:#9d4edd55}
+.player.eliminated{opacity:.62}
+.place-badge{flex:none;padding:2px 6px;border:1px solid #ffb70366;border-radius:999px;color:var(--warning);font-weight:800;font-size:.68rem}
+.avatar-ring{width:44px;height:44px;aspect-ratio:1;flex:0 0 44px;border-radius:50%;padding:3px;display:grid;place-items:center;background:conic-gradient(var(--ring-color,#00f2fe) var(--remaining,0%),#ffffff20 0);transition:background .1s linear}
+.avatar{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:#1a2130;overflow:hidden;font-weight:800;font-size:.85rem;color:white}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.player-info{min-width:0;flex:1}
+.player-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem;font-weight:700}
+.player-meta{display:flex;justify-content:space-between;gap:3px;color:var(--text-muted);font-size:.68rem;margin-top:3px}
+.player-time{font-family:monospace;font-size:.75rem;color:var(--text-main);white-space:nowrap}
+.board-wrap{width:min(100%,560px);margin:0 auto}
+.board{position:relative;display:grid;width:100%;height:auto;grid-template-columns:repeat(11,minmax(0,1fr));grid-template-rows:repeat(11,minmax(0,1fr));aspect-ratio:1;border:1px solid #00f2fe44;border-radius:14px;padding:5px;background:radial-gradient(ellipse at center,#18212c,#10151d 74%);box-shadow:0 0 32px #00f2fe12,inset 0 0 25px #0008;touch-action:manipulation;user-select:none}
+.cell{min-width:0;min-height:0;width:100%;height:100%;aspect-ratio:1;position:relative;display:grid;place-items:center;border:1px solid #ffffff0e;background:#ffffff03;border-radius:5px;padding:0;cursor:default}
+.cell.goal:after{content:'✦';position:absolute;color:#ffb703a0;font-size:clamp(10px,2.4vw,16px);text-shadow:0 0 9px #ffb70377}
+.cell.goal{background:#ffb7030b}
+.board:not(.wall-mode) .cell.available{cursor:pointer;background:#00f2fe12;border-color:#00f2fe66;box-shadow:inset 0 0 12px #00f2fe12}
+.board:not(.wall-mode) .cell.available:after{content:'';position:absolute;width:20%;height:20%;border-radius:50%;background:#00f2fe99;box-shadow:0 0 10px #00f2fe99;animation:hintPulse 1s ease-in-out infinite alternate}
+.board.wall-mode,.board.wall-mode .cell{cursor:crosshair}
+@keyframes hintPulse{to{transform:scale(1.45);opacity:.55}}
+.pawn{position:relative;z-index:2;display:grid;place-items:center;width:82%;height:auto;aspect-ratio:1;flex:none;border-radius:50%;padding:2px;background:conic-gradient(var(--pawn-color) var(--pawn-progress,0%),#ffffff30 0);box-shadow:0 0 14px color-mix(in srgb,var(--pawn-color) 45%,transparent);animation:pop .28s var(--ease-out) both}
+.pawn-face{position:absolute;inset:3px;display:grid;place-items:center;border:1px solid var(--pawn-color);border-radius:50%;overflow:hidden;background:#10151d;color:#fff;font-size:clamp(8px,2.3vw,16px);font-weight:900}
+.pawn-face img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.pawn.disconnected .pawn-face{filter:grayscale(.45)}
+.pawn.hop{animation:hop .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pop{from{transform:scale(.3);opacity:.4}to{transform:scale(1);opacity:1}}
+@keyframes hop{0%{transform:scale(.72) translateY(3px)}45%{transform:scale(1.28) translateY(-5px)}100%{transform:scale(1)}}
+.wall{position:absolute;z-index:4;border-radius:6px;background:var(--wall-color,#c2ccd8);box-shadow:0 0 12px color-mix(in srgb,var(--wall-color,#c2ccd8) 55%,transparent),0 2px 6px #000a;pointer-events:none;animation:wallDrop .3s var(--ease-out) both}
+.wall.horizontal{top:0;left:0;width:100%;height:clamp(5px,1.5vw,8px);transform:translateY(-50%)}
+.wall.vertical{top:0;left:0;width:clamp(5px,1.5vw,8px);height:100%;transform:translateX(-50%)}
+@keyframes wallDrop{from{opacity:0;filter:brightness(2);scale:.72}to{opacity:1;filter:none;scale:1}}
+.wall.placed::after{content:'';position:absolute;inset:-2px;border-radius:inherit;background:#eaffff;box-shadow:0 0 14px 3px var(--wall-color);animation:wallFlash .38s ease-out both}
+@keyframes wallFlash{from{opacity:.9;scale:1}to{opacity:0;scale:1.08 1.75}}
+.wall.placed.vertical::after{animation-name:wallFlashVertical}
+@keyframes wallFlashVertical{from{opacity:.9;scale:1}to{opacity:0;scale:1.75 1.08}}
+.wall-preview{z-index:5;outline:1px solid #fff9;animation:none;transition:background-color .12s ease,box-shadow .12s ease}
+.wall-preview.pending{background:var(--warning);box-shadow:0 0 16px #ffb703aa}
+.wall-preview.valid{background:#00e676;box-shadow:0 0 16px #00e676aa}
+.wall-preview.invalid{background:#ff4545;outline-style:dashed;box-shadow:0 0 16px #ff4545bb}
+.toolbar{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap;margin:15px 0 0}
+.tool{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 13px;cursor:pointer}
+.wall-tool,.wall-actions .tool{min-height:44px;touch-action:manipulation}
+.wall-actions{display:flex;justify-content:center;gap:9px;margin-top:10px}
+.tool.selected{border-color:var(--accent-cyan);background:rgba(0,242,254,.15);box-shadow:0 0 15px rgba(0,242,254,.25)}
+.tool.surrender{color:var(--danger);border-color:rgba(255,85,85,.35)}
+.tool.surrender:hover:not(:disabled){background:rgba(255,85,85,.15);border-color:var(--danger);box-shadow:0 0 20px rgba(255,85,85,.25)}
+.tool.surrender::before{display:none}
+.tool.surrender:disabled{opacity:.35;cursor:not-allowed}
+.tool:disabled{opacity:.35;cursor:not-allowed}
+.queue-action{margin:16px auto 0}
+.wall-icon{width:23px;height:8px;border-radius:3px;background:linear-gradient(135deg,#d9e1eb,#7b8998)}
+.wall-icon.vertical{width:8px;height:23px}
+.walls-left{font-family:monospace;color:var(--accent-cyan);font-size:.78rem}
+.hint{text-align:center;color:var(--text-muted);font-size:.78rem;line-height:1.5;margin:12px 0 0}
+.hint.wall-invalid{color:#ff9090}
+.result{display:none;margin:15px auto 0;padding:15px;text-align:center;border-radius:14px;border:1px solid #ffb70366;background:#ffb7030e;font-weight:800;color:var(--warning);animation:appear .4s ease both}
+.result.show{display:block}
+.notice{position:fixed;left:50%;top:16px;z-index:10;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:11px 16px;border:1px solid #ff555577;border-radius:12px;background:#12161ff2;color:#fff;box-shadow:0 8px 28px #0008;animation:appear .2s ease both}
+.hidden{display:none!important}
+@media(max-width:650px){body{padding:8px 6px;align-items:flex-start}.head{padding:14px}.content{padding:12px 8px}.player-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.player{padding:7px 6px}.avatar-ring{width:36px;height:auto;flex-basis:36px}.board{gap:0;padding:3px;border-radius:10px}.cell{border-radius:3px}.wall{border-radius:4px}.tool{padding:9px 10px;font-size:.82rem}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){.wall-preview{transition:none}.wall.placed::after{display:none}}
+.demo-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 14px}
+.demo-controls .tool{min-height:44px;font-size:.82rem}
+.demo-phone .layout{max-width:390px}
+.demo-phone .player-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.demo-phone .player{padding:7px 6px}
+.demo-phone .avatar-ring{width:36px;height:auto;flex-basis:36px}
+.demo-phone .head{padding:14px}
+.demo-phone .content{padding:12px 8px}
+.demo-phone .tool{padding:9px 10px;font-size:.82rem}
+.demo-phone .board{padding:3px;border-radius:10px}
+.demo-phone .cell{border-radius:3px}
+#surrender{display:none}
+#toolbar{display:none}
+.wall-tool{display:none;touch-action:none;cursor:grab}
+.wall-tool.selected{cursor:grabbing}
+.demo-phone #toolbar{display:flex}
+.demo-phone .wall-tool{display:inline-flex}
+.board.wall-aim,.board.wall-aim .cell{cursor:crosshair}
+.wall-in-hand{position:fixed;z-index:12;pointer-events:none;transform:translate(-50%,-50%);border-radius:6px;background:var(--accent-cyan);box-shadow:0 0 14px #00f2fe99}
+.wall-in-hand.horizontal{width:clamp(45px,16vw,70px);height:7px}
+.wall-in-hand.vertical{height:clamp(45px,16vw,70px);width:7px}
+@media (hover:none), (pointer:coarse){
+  #toolbar{display:flex}
+  .wall-tool{display:inline-flex}
+}
+</style>
+</head>
+<body>
+<div class="glow a"></div><div class="glow b"></div>
+<main class="layout card">
+  <header class="head">
+    <div><h1>👑 Царь горы</h1><p>Демо постановки стенок</p></div>
+  </header>
+  <section class="content">
+<div class="demo-controls">
+      <button class="btn-def tool" id="demoPhone" type="button" aria-pressed="false">Примерить вид телефона</button>
+      <button class="btn-def tool" id="demoReset" type="button">Сбросить поле</button>
+      <button class="btn-def tool" id="demoSound" type="button" aria-pressed="true">Звук включён</button>
+    </div>
+    <div class="status" id="status">Подключаемся к столу…</div>
+    <section class="queue" id="queue">
+      <h2>Ищем соперников</h2>
+      <p>Партия начинается, когда соберутся четыре игрока. После старта у каждого будет 20 секунд на ход.</p>
+      <div class="queue-list" id="queueList"></div>
+      <p id="queueCount">В очереди: 0 из 4</p>
+      <button class="btn-def tool queue-action" id="leaveQueue" type="button">Покинуть очередь</button>
+    </section>
+    <section id="game" class="hidden">
+      <div class="player-grid" id="players"></div>
+      <div class="board-wrap">
+        <div class="board" id="board" aria-label="Игровая доска 11 на 11"></div>
+        <div class="toolbar" id="toolbar">
+          <button class="btn-def tool wall-tool" type="button" data-orientation="horizontal" aria-pressed="false">
+            <span class="wall-icon"></span><span>Горизонтальная</span><span class="walls-left" id="horizontalCount"></span>
+          </button>
+          <button class="btn-def tool wall-tool" type="button" data-orientation="vertical" aria-pressed="false">
+            <span class="wall-icon vertical"></span><span>Вертикальная</span><span class="walls-left" id="verticalCount"></span>
+          </button>
+          <button class="btn-def tool surrender" id="surrender" type="button">Сдаться</button>
+        </div>
+        <p class="hint" id="hint"></p>
+        <div class="result" id="result"></div>
+      </div>
+    </section>
+  </section>
+</main>
+<script>
+const socket = io('/quoridor');
+const $ = id => document.getElementById(id);
+const board = $('board');
+const wallTools = document.querySelectorAll('.wall-tool');
+const touchPreferred = matchMedia('(hover: none), (pointer: coarse)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let state = null, lobby = {waiting: []}, clock = null, queueActive = true;
+let previousPositions = null, previousWalls = new Set();
+let drag = null, preview = null, previewSequence = 0, submittingWall = false;
+let audioContext, soundOn = true, lastTick = -Infinity;
+const escInitial = name => Array.from(name || '?')[0].toUpperCase();
+const formatTime = seconds => `00:${String(seconds).padStart(2, '0')}`;
+
+function unlockSound() {
+  if (!soundOn || !window.AudioContext) return;
+  audioContext ??= new AudioContext();
+  if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+}
+
+function playSound(kind) {
+  if (!soundOn || audioContext?.state !== 'running') return;
+  const now = audioContext.currentTime;
+  if (kind === 'tick') {
+    if (now - lastTick < .085) return;
+    lastTick = now;
+  }
+  const tones = {
+    tick: [{offset: 0, start: 760, end: 410, duration: .042, volume: .035}],
+    wall: [{offset: 0, start: 265, end: 105, duration: .12, volume: .12}],
+    pawn: [
+      {offset: 0, start: 490, end: 340, duration: .043, volume: .05},
+      {offset: .055, start: 335, end: 195, duration: .066, volume: .075},
+    ],
+  };
+  for (const tone of tones[kind]) {
+    const start = now + tone.offset;
+    const end = start + tone.duration;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(tone.start, start);
+    oscillator.frequency.exponentialRampToValueAtTime(tone.end, end);
+    gain.gain.setValueAtTime(.001, start);
+    gain.gain.exponentialRampToValueAtTime(tone.volume, start + .003);
+    gain.gain.exponentialRampToValueAtTime(.001, end);
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start(start);
+    oscillator.stop(end);
+  }
+}
+
+for (const type of ['pointerdown', 'pointerup', 'keydown']) {
+  document.addEventListener(type, unlockSound, {capture: true});
+}
+$('demoSound').addEventListener('click', event => {
+  soundOn = !soundOn;
+  event.currentTarget.setAttribute('aria-pressed', String(soundOn));
+  event.currentTarget.textContent = soundOn ? 'Звук включён' : 'Звук выключен';
+  if (soundOn) unlockSound();
+});
+
+socket.on('connect', () => {
+  queueActive = true;
+  $('leaveQueue').textContent = 'Покинуть очередь';
+  socket.emit('queue_join');
+});
+socket.on('connect_error', () => { $('status').textContent = 'Не удалось подключиться. Обновите страницу.'; });
+socket.on('disconnect', () => {
+  submittingWall = false;
+  cancelWallSelection();
+});
+socket.on('lobby_state', value => { lobby = value; renderLobby(); });
+socket.on('game_state', value => {
+  submittingWall = false;
+  cancelWallSelection();
+  state = value;
+  renderGame();
+});
+socket.on('wall_preview_result', value => {
+  if (!preview || value.seq !== previewSequence) return;
+  preview.valid = value.valid;
+  preview.element.classList.remove('pending');
+  preview.element.classList.add(value.valid ? 'valid' : 'invalid');
+  if (preview.placeWhenValid && value.valid) submitWall();
+  else {
+    if (preview.placeWhenValid && phoneControls()) {
+      cancelWallSelection();
+      showNotice('Здесь стену поставить нельзя');
+      return;
+    }
+    preview.placeWhenValid = false;
+    renderWallControls();
+  }
+});
+socket.on('alert', value => {
+  if (submittingWall) {
+    submittingWall = false;
+    cancelWallSelection();
+  }
+  showNotice(value.message || 'Не удалось выполнить действие');
+});
+
+function showNotice(message) {
+  const notice = document.createElement('div');
+  notice.className = 'notice';
+  notice.textContent = message;
+  document.body.appendChild(notice);
+  setTimeout(() => notice.remove(), 2800);
+}
+
+function avatarRing(player, progress = 0, color = '#00f2fe', size = '') {
+  const ring = document.createElement('div');
+  ring.className = `avatar-ring ${size}`;
+  ring.style.setProperty('--ring-color', color);
+  ring.style.setProperty('--remaining', `${progress}%`);
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  const url = player && player.photo_url;
+  if (url) {
+    const image = document.createElement('img');
+    image.src = url;
+    image.alt = '';
+    image.referrerPolicy = 'no-referrer';
+    image.onerror = () => { image.remove(); avatar.textContent = escInitial(player.username); };
+    avatar.appendChild(image);
+  } else {
+    avatar.textContent = escInitial(player && player.username);
+  }
+  ring.appendChild(avatar);
+  return ring;
+}
+
+function renderLobby() {
+  if (state) return;
+  $('queue').classList.remove('hidden');
+  $('game').classList.add('hidden');
+  $('status').textContent = queueActive ? 'Ожидание игроков' : 'Вы вышли из очереди';
+  const list = $('queueList');
+  list.replaceChildren();
+  for (let index = 0; index < 4; index++) {
+    const player = lobby.waiting[index];
+    const slot = document.createElement('div');
+    slot.className = `queue-slot ${player ? 'filled' : ''}`;
+    slot.appendChild(avatarRing(player, 0, '#00f2fe'));
+    const label = document.createElement('span');
+    label.textContent = player ? player.username : 'Ожидание…';
+    slot.appendChild(label);
+    list.appendChild(slot);
+  }
+  $('queueCount').textContent = `В очереди: ${lobby.waiting.length} из 4 · осталось ${lobby.needed ?? 4 - lobby.waiting.length}`;
+}
+
+function renderPlayers() {
+  const container = $('players');
+  container.replaceChildren();
+  state.players.forEach((player, index) => {
+    const isActive = state.current_turn === index && state.winner === null && player.active;
+    const isMine = state.my_index === index;
+    const card = document.createElement('div');
+    card.className = `player${isActive ? ' active' : ''}${isMine ? ' mine' : ''}${player.active ? '' : ' eliminated'}`;
+    if (player.reconnect_deadline !== null) card.classList.add('disconnected');
+    card.style.setProperty('--player-color', player.color);
+    card.dataset.seat = index;
+    card.appendChild(avatarRing(player, 0, player.color));
+    const info = document.createElement('div');
+    info.className = 'player-info';
+    const name = document.createElement('span');
+    name.className = 'player-name';
+    name.textContent = player.username + (isMine ? ' · вы' : '');
+    if (player.place !== null) {
+      const place = document.createElement('span');
+      place.className = 'place-badge';
+      place.textContent = `${player.place} место`;
+      name.appendChild(document.createTextNode(' '));
+      name.appendChild(place);
+    }
+    const meta = document.createElement('div');
+    meta.className = 'player-meta';
+    const walls = document.createElement('span');
+    walls.textContent = player.reconnect_deadline !== null
+      ? 'Нет связи · ждём'
+      : !player.active && player.surrendered
+      ? 'Сдался'
+      : player.active && player.auto_turns > 0
+        ? `Автоходы: ${player.auto_turns}/4`
+        : `Стены: ${player.walls}`;
+    const timer = document.createElement('span');
+    timer.className = 'player-time';
+    timer.dataset.timer = index;
+    timer.textContent = player.reconnect_deadline !== null
+      ? formatTime(Math.max(0, Math.ceil(player.reconnect_deadline - Date.now() / 1000)))
+      : isActive ? formatTime(20) : player.place !== null ? `${player.place} место` : '—';
+    meta.append(walls, timer);
+    info.append(name, meta);
+    card.append(info);
+    container.appendChild(card);
+  });
+}
+
+function renderBoard() {
+  board.replaceChildren();
+  const legal = new Set(state.legal_moves.map(cell => `${cell[0]}-${cell[1]}`));
+  for (let row = 0; row < 11; row++) {
+    for (let col = 0; col < 11; col++) {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cell';
+      cell.dataset.row = row;
+      cell.dataset.col = col;
+      if (row === 5 && col === 5) cell.classList.add('goal');
+      if (legal.has(`${row}-${col}`) && state.winner === null) cell.classList.add('available');
+      const pawnIndex = state.players.findIndex(player =>
+        player.active && player.row === row && player.col === col);
+      if (pawnIndex !== -1) {
+        const player = state.players[pawnIndex];
+        const pawn = document.createElement('span');
+        pawn.className = `pawn${player.reconnect_deadline !== null ? ' disconnected' : ''}`;
+        pawn.style.setProperty('--pawn-color', player.color);
+        pawn.dataset.pawn = pawnIndex;
+        const previous = previousPositions && previousPositions[pawnIndex];
+        if (!previous || previous[0] !== row || previous[1] !== col) pawn.classList.add('hop');
+        const face = document.createElement('span');
+        face.className = 'pawn-face';
+        if (player.photo_url) {
+          const image = document.createElement('img');
+          image.src = player.photo_url;
+          image.alt = player.username;
+          image.referrerPolicy = 'no-referrer';
+          image.onerror = () => { image.remove(); face.textContent = escInitial(player.username); };
+          face.appendChild(image);
+        } else {
+          face.textContent = escInitial(player.username);
+        }
+        pawn.appendChild(face);
+        cell.appendChild(pawn);
+      }
+      board.appendChild(cell);
+    }
+  }
+  const newWalls = new Set();
+  const placed = state.placed_wall;
+  state.walls.forEach(wall => {
+    const key = `${wall.row}-${wall.col}-${wall.orientation}`;
+    newWalls.add(key);
+    const element = document.createElement('div');
+    element.className = `wall ${wall.orientation}`;
+    element.style.setProperty('--wall-color', wall.color || '#c2ccd8');
+    if (placed && wall.row === placed.row && wall.col === placed.col && wall.orientation === placed.orientation) {
+      element.classList.add('placed');
+    }
+    if (previousWalls.has(key)) element.style.animation = 'none';
+    positionWall(element, wall.row, wall.col, wall.orientation);
+    board.appendChild(element);
+  });
+  previousWalls = newWalls;
+  previousPositions = state.players.map(player => [player.row, player.col]);
+}
+
+function renderGame() {
+  $('queue').classList.add('hidden');
+  $('game').classList.remove('hidden');
+  renderPlayers();
+  renderBoard();
+  const myTurn = state.current_turn === state.my_index && state.winner === null;
+  const disconnectedPlayer = state.players.find(player => player.reconnect_deadline !== null);
+  $('status').textContent = state.finished
+    ? (state.players[state.winner].reached_center
+      ? state.winner === state.my_index ? 'Вы стали царём горы!' : `${state.players[state.winner].username} добрался до центра`
+      : state.winner === state.my_index ? 'Вы победили — остальные игроки выбыли!' : `${state.players[state.winner].username} победил — остальные игроки выбыли`)
+    : disconnectedPlayer
+      ? `Игрок ${disconnectedPlayer.username} переподключается · ${Math.max(0, Math.ceil(disconnectedPlayer.reconnect_deadline - Date.now() / 1000))} сек`
+      : myTurn ? 'Ваш ход — успейте за 20 секунд!' : `Ход игрока ${state.players[state.current_turn].username}`;
+  $('result').classList.toggle('show', state.finished);
+  $('result').replaceChildren();
+  if (state.finished) {
+    const winner = document.createElement('div');
+    winner.textContent = state.winner === state.my_index
+      ? '👑 Победа! Вы — царь горы 👑'
+      : `🏆 Победитель: ${state.players[state.winner].username}`;
+    $('result').appendChild(winner);
+    state.players
+      .map((player, index) => ({...player, index}))
+      .sort((a, b) => a.place - b.place)
+      .forEach(player => {
+        const row = document.createElement('div');
+        row.textContent = `${player.place} место · ${player.username}${player.surrendered ? ' · сдался' : ''}`;
+        $('result').appendChild(row);
+      });
+  }
+  renderWallControls();
+  $('surrender').disabled = state.finished || !state.players[state.my_index].active;
+  if (state.finished) {
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'btn-def tool';
+    again.textContent = 'Сыграть снова';
+    again.addEventListener('click', () => {
+      state = null;
+      queueActive = true;
+      $('leaveQueue').textContent = 'Покинуть очередь';
+      previousPositions = null;
+      previousWalls = new Set();
+      socket.emit('queue_join');
+      renderLobby();
+    });
+    $('result').appendChild(again);
+  }
+  startClock();
+}
+
+function startClock() {
+  if (clock) clearInterval(clock);
+  const update = () => {
+    if (!state || state.finished) return;
+    const now = Date.now() / 1000;
+    state.players.forEach((player, index) => {
+      const reconnecting = player.reconnect_deadline !== null;
+      const deadline = reconnecting ? player.reconnect_deadline : state.deadline;
+      const secondsLeft = Math.max(0, deadline - now);
+      const totalSeconds = reconnecting ? 30 : state.turn_seconds;
+      const progress = `${Math.max(0, secondsLeft / totalSeconds * 100)}%`;
+      if (reconnecting && index === state.current_turn) {
+        $('status').textContent = `Игрок ${player.username} переподключается · ${Math.ceil(secondsLeft)} сек`;
+      }
+      const timer = document.querySelector(`[data-timer="${index}"]`);
+      if (timer && (reconnecting || index === state.current_turn)) {
+        timer.textContent = formatTime(Math.ceil(secondsLeft));
+      }
+      if (reconnecting || index === state.current_turn) {
+        const ring = document.querySelector(`.player[data-seat="${index}"] .avatar-ring`);
+        if (ring) ring.style.setProperty('--remaining', progress);
+        const pawn = document.querySelector(`.pawn[data-pawn="${index}"]`);
+        if (pawn) pawn.style.setProperty('--pawn-progress', progress);
+      }
+    });
+  };
+  update();
+  clock = setInterval(update, 100);
+}
+
+function isMyTurn() {
+  return socket.connected && state && !state.finished && state.winner === null
+    && state.current_turn === state.my_index && state.players[state.my_index].active;
+}
+
+function canSelectWall() {
+  return isMyTurn() && state.players[state.my_index].walls > 0;
+}
+
+function renderWallControls() {
+  if (!state) return;
+  const wallsLeft = state.players[state.my_index].walls;
+  for (const id of ['horizontalCount', 'verticalCount']) $(id).textContent = `×${wallsLeft}`;
+  wallTools.forEach(button => {
+    const selected = drag?.button === button;
+    button.disabled = !canSelectWall() || submittingWall;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+
+  board.classList.toggle('wall-mode', Boolean(drag));
+  board.classList.toggle('wall-aim', Boolean(preview));
+  const hint = $('hint');
+  hint.classList.toggle('wall-invalid', preview?.valid === false);
+  if (submittingWall) hint.textContent = 'Ставим стену…';
+  else if (preview?.valid === false) hint.textContent = 'Здесь стену поставить нельзя.';
+  else if (drag) hint.textContent = preview ? 'Отпустите, чтобы поставить стену.' : 'Перетащите стену на поле.';
+  else if (preview?.placeWhenValid) hint.textContent = 'Проверяем место…';
+  else if (!wallsLeft) hint.textContent = 'Стенки закончились. Нажмите «Сбросить поле», чтобы попробовать снова.';
+  else if (phoneControls()) hint.textContent = 'Перетащите горизонтальную или вертикальную стену на поле.';
+  else hint.textContent = 'Нажмите на подсвеченную клетку для хода или щёлкните, когда появится предпросмотр стены.';
+}
+
+function phoneControls() {
+  return demoPhone || touchPreferred.matches;
+}
+
+function wallAnchorAt(x, y, orientation) {
+  const first = board.firstElementChild.getBoundingClientRect();
+  const last = board.children[120].getBoundingClientRect();
+  if (x < first.left || x > last.right || y < first.top || y > last.bottom) return null;
+
+  const cellWidth = (last.right - first.left) / 11;
+  const cellHeight = (last.bottom - first.top) / 11;
+  const xInCells = (x - first.left) / cellWidth;
+  const yInCells = (y - first.top) / cellHeight;
+  const gridLine = value => Math.max(1, Math.min(10, Math.round(value)));
+  const rowLine = gridLine(yInCells);
+  const colLine = gridLine(xInCells);
+
+  if (!orientation) {
+    const horizontalDistance = Math.abs(yInCells - rowLine) * cellHeight;
+    const verticalDistance = Math.abs(xInCells - colLine) * cellWidth;
+    // A small margin at intersections keeps the preview from flipping with tiny mouse movements.
+    const previousOrientation = preview?.wall.orientation;
+    orientation = previousOrientation && Math.abs(horizontalDistance - verticalDistance) < 3
+      ? previousOrientation
+      : horizontalDistance <= verticalDistance ? 'horizontal' : 'vertical';
+  }
+  return {row: rowLine - 1, col: colLine - 1, orientation};
+}
+
+function isOverPlacedWall(x, y) {
+  return Array.from(board.querySelectorAll('.wall:not(.wall-preview)')).some(wall => {
+    const rect = wall.getBoundingClientRect();
+    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+  });
+}
+
+function isMoveCellInterior(cell, x, y) {
+  if (!cell?.classList.contains('available')) return false;
+  const rect = cell.getBoundingClientRect();
+  const edge = Math.min(8, rect.width * 0.18);
+  return x > rect.left + edge && x < rect.right - edge && y > rect.top + edge && y < rect.bottom - edge;
+}
+
+function showWallPreview(wall) {
+  const current = preview?.wall;
+  if (current && current.row === wall.row && current.col === wall.col && current.orientation === wall.orientation) return;
+
+  const element = preview?.element ?? document.createElement('div');
+  let startRect, startRotation;
+  if (current && !reducedMotion.matches) {
+    startRect = element.getBoundingClientRect();
+    startRotation = parseFloat(getComputedStyle(element).rotate) || 0;
+  }
+  preview?.motion?.cancel();
+  element.className = `wall wall-preview pending ${wall.orientation}`;
+  positionWall(element, wall.row, wall.col, wall.orientation);
+  if (!current) board.appendChild(element);
+
+  let motion;
+  if (startRect) {
+    const endRect = element.getBoundingClientRect();
+    const dx = startRect.left + startRect.width / 2 - endRect.left - endRect.width / 2;
+    const dy = startRect.top + startRect.height / 2 - endRect.top - endRect.height / 2;
+    const turn = current.orientation === wall.orientation ? 0 : wall.orientation === 'vertical' ? -90 : 90;
+    motion = element.animate(
+      [
+        {translate: `${dx}px ${dy}px`, rotate: `${startRotation + turn}deg`},
+        {translate: '0px 0px', rotate: '0deg'},
+      ],
+      {duration: 125, easing: 'cubic-bezier(.22,.8,.32,1)'},
+    );
+  }
+  previewSequence += 1;
+  preview = {wall, element, motion, valid: null, placeWhenValid: false};
+  if (current) playSound('tick');
+  renderWallControls();
+  socket.emit('preview_wall', {...wall, seq: previewSequence});
+}
+
+function clearWallPreview() {
+  preview?.motion?.cancel();
+  preview?.element.remove();
+  preview = null;
+  previewSequence += 1;
+}
+
+function releaseWallHandle() {
+  if (!drag) return;
+  const {button, pointerId, floatingWall} = drag;
+  drag = null;
+  floatingWall.remove();
+  if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
+}
+
+function cancelWallSelection() {
+  releaseWallHandle();
+  clearWallPreview();
+  renderWallControls();
+}
+
+function submitWall() {
+  if (!canSelectWall() || submittingWall || preview?.valid !== true) return;
+  submittingWall = true;
+  renderWallControls();
+  socket.emit('place_wall', preview.wall);
+}
+
+function commitPreview() {
+  if (preview?.valid === true) submitWall();
+  else if (preview?.valid === null) {
+    preview.placeWhenValid = true;
+    renderWallControls();
+  }
+}
+
+function positionWall(element, row, col, orientation) {
+  element.style.gridArea = orientation === 'horizontal'
+    ? `${row + 2} / ${col + 1} / span 1 / span 2`
+    : `${row + 1} / ${col + 2} / span 2 / span 1`;
+}
+
+function moveDraggedWall(event) {
+  if (drag?.pointerId !== event.pointerId) return;
+  const aimX = event.clientX;
+  const aimY = event.clientY - 36;
+  drag.moved ||= Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 6;
+  const wall = drag.moved ? wallAnchorAt(aimX, aimY, drag.orientation) : null;
+  drag.floatingWall.classList.toggle('hidden', Boolean(wall));
+  if (wall) showWallPreview(wall);
+  else {
+    drag.floatingWall.style.left = `${aimX}px`;
+    drag.floatingWall.style.top = `${aimY}px`;
+    if (preview) {
+      clearWallPreview();
+      renderWallControls();
+    }
+  }
+}
+
+wallTools.forEach(button => {
+  button.addEventListener('pointerdown', event => {
+    if (!phoneControls() || !canSelectWall() || event.button !== 0 || drag || submittingWall || preview?.placeWhenValid) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    const orientation = button.dataset.orientation;
+    const floatingWall = document.createElement('div');
+    floatingWall.className = `wall-in-hand ${orientation}`;
+    floatingWall.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(floatingWall);
+    drag = {
+      button, pointerId: event.pointerId, orientation, floatingWall,
+      startX: event.clientX, startY: event.clientY, moved: false,
+    };
+    moveDraggedWall(event);
+    renderWallControls();
+  });
+  button.addEventListener('pointermove', moveDraggedWall);
+  button.addEventListener('pointerup', event => {
+    if (drag?.pointerId !== event.pointerId) return;
+    moveDraggedWall(event);
+    releaseWallHandle();
+    if (!preview || preview.valid === false) {
+      if (preview) showNotice('Здесь стену поставить нельзя');
+      cancelWallSelection();
+    } else commitPreview();
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, event => {
+      if (drag?.pointerId === event.pointerId) cancelWallSelection();
+    });
+  }
+});
+
+touchPreferred.addEventListener('change', cancelWallSelection);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !submittingWall) cancelWallSelection();
+});
+
+board.addEventListener('pointermove', event => {
+  if (phoneControls() || event.pointerType !== 'mouse' || !canSelectWall()
+    || submittingWall || preview?.placeWhenValid) return;
+  const x = event.clientX, y = event.clientY;
+  const cell = event.target.closest('.cell');
+  const wall = isMoveCellInterior(cell, x, y) || isOverPlacedWall(x, y) ? null : wallAnchorAt(x, y);
+  if (wall) showWallPreview(wall);
+  else if (preview) {
+    clearWallPreview();
+    renderWallControls();
+  }
+});
+board.addEventListener('pointerleave', () => {
+  if (!phoneControls() && preview && !submittingWall && !preview.placeWhenValid) {
+    clearWallPreview();
+    renderWallControls();
+  }
+});
+
+board.addEventListener('click', event => {
+  if (!isMyTurn() || drag || submittingWall || preview?.placeWhenValid) return;
+  const cell = event.target.closest('.cell');
+  if (!phoneControls() && event.detail > 0) {
+    const x = event.clientX, y = event.clientY;
+    if (isOverPlacedWall(x, y)) return;
+    if (canSelectWall() && !isMoveCellInterior(cell, x, y)) {
+      const wall = wallAnchorAt(x, y);
+      if (wall) {
+        showWallPreview(wall);
+        commitPreview();
+      }
+      return;
+    }
+  }
+  if (cell?.classList.contains('available')) {
+    socket.emit('move', {row: Number(cell.dataset.row), col: Number(cell.dataset.col)});
+  }
+});
+
+$('surrender').addEventListener('click', () => {
+  if (!state || !state.players[state.my_index].active || state.finished) return;
+  if (window.confirm('Сдаться? Ваша фишка исчезнет, но стены останутся на доске.')) {
+    socket.emit('surrender');
+  }
+});
+
+$('leaveQueue').addEventListener('click', () => {
+  queueActive = !queueActive;
+  socket.emit(queueActive ? 'queue_join' : 'queue_leave');
+  $('leaveQueue').textContent = queueActive ? 'Покинуть очередь' : 'Войти в очередь';
+  $('status').textContent = queueActive ? 'Ожидание игроков' : 'Вы вышли из очереди';
+});
+</script>
+</body>
+</html>
