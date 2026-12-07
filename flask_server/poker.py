@@ -849,8 +849,19 @@ def poker_action(data=None):
     if tg_id is None:
         return _alert("Войдите через Telegram")
     with table.lock:
-        error = table.action(tg_id, data.get("type"), data.get("amount"))
+        expected_turn = data.get("expected_turn")
+        if expected_turn is not None and expected_turn != {
+            "hand_no": table.hand_no,
+            "stage": table.stage,
+            "current_bet": table.cur_bet,
+            "deadline": table.deadline,
+        }:
+            error = "Предварительное действие отменено: ситуация за столом изменилась"
+        else:
+            error = table.action(tg_id, data.get("type"), data.get("amount"))
         if error:
+            if expected_turn is not None:
+                table.send_state(request.sid)
             return _alert(error)
 
 

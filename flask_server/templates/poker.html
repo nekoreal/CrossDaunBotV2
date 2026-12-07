@@ -116,6 +116,7 @@ body{background:var(--bg-primary);color:var(--text-main);min-height:100vh;displa
 /* Действия */
 .actions{display:flex;flex-direction:column;gap:10px}
 .act-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pre-actions .btn-def[aria-pressed="true"]{background:rgba(0,242,254,.18);border-color:var(--accent-cyan)}
 .raise-box{padding:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:14px;display:flex;flex-direction:column;gap:10px}
 .raise-top{display:flex;gap:10px;align-items:center}
 .raise-top input[type=range]{flex:1;accent-color:var(--accent-purple)}
@@ -496,6 +497,10 @@ button.rank-slot{color:var(--text-main);font:inherit}
 
       <!-- Ставки -->
       <div id="screenActions" class="actions hidden">
+        <div id="preActions" class="act-row pre-actions hidden">
+          <button id="btnPreCheck" class="btn-def" type="button" aria-pressed="false" onclick="togglePreAction('check')">Pre Check</button>
+          <button id="btnPreCall" class="btn-def" type="button" aria-pressed="false" onclick="togglePreAction('call')">Pre Call</button>
+        </div>
         <div class="act-row">
           <button id="btnFold" class="btn-def btn-fold" onclick="sendAction('fold')">Фолд</button>
           <button id="btnCall" class="btn-def" onclick="sendCallOrCheck()">Чек</button>
@@ -640,8 +645,9 @@ button.rank-slot{color:var(--text-main);font:inherit}
      'join_game' / 'leave_game'         — сесть за стол / выйти (только авторизованные; ставки остаются в банке)
      'set_ready' {ready}                — готовность до первой раздачи; дальше раздачи идут сами,
                                           а присоединившиеся садятся со следующей раздачи
-     'player_action' {type, amount}     — type: 'fold' | 'check' | 'call' | 'raise'
+     'player_action' {type, amount, expected_turn} — type: 'fold' | 'check' | 'call' | 'raise'
                                           amount — для raise: итоговая ставка игрока («рейз до»)
+                                          expected_turn — для предварительных действий: {hand_no, stage, current_bet, deadline}
    Сервер -> клиент (transport.on):
      'table_state' {                    — полное состояние стола (персонализированное!)
          status: 'waiting'|'betting'|'showdown', running, stage, hand_no, me: id|null (null = зритель), blinds:[sb,bb],
@@ -701,10 +707,15 @@ const catOf = s => Math.floor(s / KB);
    ===================================================================== */
 const transport = createSocketTransport();
 let S = null, timerInterval = null, prevBoardLen = 0, prevBoardHand = null, revealAt = [], prevHandKey = '';
+let preAction = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
 transport.on('table_state', s => { preloadSkins(s); render(s); });
+transport.on('disconnect', () => {
+    preAction = null;
+    renderPreActions(false);
+});
 const preloaded = new Set();
 function preloadSkins(s) {
     const urls = [];
@@ -722,15 +733,57 @@ function leaveGame() { transport.emit('leave_game'); }
 function toggleReady() { const m = me(); if (m) transport.emit('set_ready', { ready: !m.ready }); }
 let clockSkew = 0;  // сервер - клиент, сек
 const nowS = () => Date.now() / 1000 + clockSkew;
-function sendAction(type, amount) {
+function sendAction(type, amount, expectedTurn) {
     ['btnFold', 'btnCall', 'btnRaise', 'raiseRange', 'raiseNum'].forEach(id => $(id).disabled = true);
     $('statusLine').innerText = '⏳';
-    transport.emit('player_action', { type, amount });
+    transport.emit('player_action', { type, amount, expected_turn: expectedTurn });
 }
 function sendCallOrCheck() { sendAction(toCall() > 0 ? 'call' : 'check'); }
 function sendRaise() { sendAction('raise', +$('raiseNum').value); }
 const me = () => S && S.me ? S.players.find(p => p.id === S.me) : undefined;
 const toCall = () => Math.min(S.current_bet - me().bet, me().stack);
+
+function canPreAct() {
+    const player = me();
+    return S?.status === 'betting' && S.to_act != null
+        && player?.in_hand && player.cards?.length && !player.folded && !player.all_in && player.stack > 0;
+}
+
+function togglePreAction(type) {
+    if (!canPreAct() || S.to_act === S.me || (type === 'call') !== (toCall() > 0)) return;
+    preAction = preAction?.type === type ? null : {
+        type, player: S.me, hand: S.hand_no, stage: S.stage, bet: S.current_bet
+    };
+    renderPreActions(true);
+}
+
+function renderPreActions(visible) {
+    $('preActions').classList.toggle('hidden', !visible);
+    if (!visible) return;
+    const amount = toCall();
+    $('btnPreCheck').disabled = amount > 0;
+    $('btnPreCall').disabled = amount <= 0;
+    $('btnPreCall').innerText = amount > 0 ? 'Pre Call ' + amount : 'Pre Call';
+    $('btnPreCheck').setAttribute('aria-pressed', preAction?.type === 'check');
+    $('btnPreCall').setAttribute('aria-pressed', preAction?.type === 'call');
+}
+
+function updatePreAction(myTurn) {
+    const eligible = canPreAct();
+    if (preAction && (!eligible || preAction.player !== S.me || preAction.hand !== S.hand_no
+        || preAction.stage !== S.stage || preAction.bet !== S.current_bet)) {
+        preAction = null;
+    }
+    renderPreActions(eligible && !myTurn);
+    if (!myTurn || !preAction) return;
+
+    const { type } = preAction;
+    preAction = null;
+    if ((type === 'call') !== (toCall() > 0)) return;
+    sendAction(type, undefined, {
+        hand_no: S.hand_no, stage: S.stage, current_bet: S.current_bet, deadline: S.deadline
+    });
+}
 
 /* ---- рейз ---- */
 function syncRaise(v) {
@@ -892,6 +945,7 @@ function render(s) {
     }
     s.deadline && s.status === 'betting' ? startTimer(s.deadline) : s.status === 'showdown' && s.next_hand_at ? startTimer(s.next_hand_at) : stopTimer();
     updateBonusBtn();
+    updatePreAction(myTurn);
 }
 
 /* ---- игроки за столом: позиции считаются от количества игроков ---- */
