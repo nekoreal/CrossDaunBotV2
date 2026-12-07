@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrossDaun Poker</title>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+:root{--bg-primary:#0a0c10;--card-bg:rgba(18,22,31,.75);--accent-cyan:#00f2fe;--accent-purple:#9d4edd;--text-main:#f0f4f8;--text-muted:#8a99ad;--border-glow:rgba(0,242,254,.15);--danger:#ff5555;--success:#00e676;--warning:#ffb703;--ease-out:cubic-bezier(.22,1,.36,1);--ease-spring:cubic-bezier(.34,1.56,.64,1)}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,sans-serif}
+body{background:var(--bg-primary);color:var(--text-main);min-height:100vh;display:flex;align-items:center;justify-content:center;overflow-x:hidden;position:relative;padding:20px}
+.hidden{display:none!important}
+.layout{position:relative;z-index:1;width:100%;max-width:680px}
+.glow-sphere-1,.glow-sphere-2{position:absolute;z-index:0;pointer-events:none}
+.glow-sphere-1{width:450px;height:450px;background:radial-gradient(circle,rgba(157,78,221,.25),transparent 70%);top:10%;left:15%;filter:blur(50px);animation:fg1 12s infinite alternate ease-in-out}
+.glow-sphere-2{width:500px;height:500px;background:radial-gradient(circle,rgba(0,242,254,.2),transparent 70%);bottom:10%;right:15%;filter:blur(60px);animation:fg2 14s infinite alternate ease-in-out}
+@keyframes fg1{50%{transform:scale(1.15) translate(30px,-20px)}100%{transform:scale(.9) translate(-20px,30px)}}
+@keyframes fg2{50%{transform:scale(1.2) translate(-40px,15px)}100%{transform:scale(.95) translate(25px,-35px)}}
+@keyframes cardAppear{from{opacity:0;transform:translateY(20px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+@keyframes dealIn{from{opacity:0;transform:translateY(-24px) rotateY(90deg) scale(.8)}to{opacity:1;transform:none}}
+@keyframes pulse{0%{box-shadow:0 0 5px rgba(255,85,85,.2)}100%{box-shadow:0 0 15px rgba(255,85,85,.6)}}
+@keyframes seatGlow{0%{box-shadow:0 0 8px rgba(0,242,254,.25)}100%{box-shadow:0 0 22px rgba(0,242,254,.6)}}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+
+/* --- ИСТОРИЯ --- */
+.glass{background:var(--card-bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--border-glow);border-radius:20px;box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 30px rgba(0,242,254,.05);animation:cardAppear .6s var(--ease-out) backwards}
+.history-sidebar{padding:16px;display:flex;flex-direction:column;gap:12px;margin-bottom:16px;z-index:2}
+.history-title{font-size:1.05rem;font-weight:700;color:var(--accent-cyan);border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.history-sidebar.collapsed .history-title{border-color:transparent;padding-bottom:0}
+.icon-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;background:rgba(255,255,255,.05);border:1px solid rgba(0,242,254,.25);border-radius:10px;color:var(--accent-cyan);cursor:pointer;transition:all .25s ease}
+.icon-btn:hover{background:rgba(0,242,254,.14);border-color:rgba(0,242,254,.5)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .4s var(--ease-out)}
+.history-count{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent-purple);color:#fff;font-size:.7rem;font-weight:700;display:none;align-items:center;justify-content:center}
+.tool-ico .history-count.has-items{display:flex;animation:pop .4s var(--ease-spring)}
+.history-list{display:flex;flex-direction:column;gap:10px;max-height:300px;overflow-y:auto;transition:max-height .4s var(--ease-out),opacity .25s ease;scrollbar-width:thin;scrollbar-color:rgba(0,242,254,.3) transparent}
+.history-sidebar.collapsed .history-list{max-height:0;opacity:0;pointer-events:none}
+.history-sidebar.collapsed .ht-chevron{transform:rotate(-90deg)}
+.history-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;animation:slideIn .35s var(--ease-out) forwards;transition:all .25s ease}
+.history-card:hover{border-color:rgba(0,242,254,.3);background:rgba(0,242,254,.04)}
+.h-round{font-size:.75rem;color:var(--text-muted);font-weight:600}
+.h-win{font-size:.85rem;font-weight:700;color:var(--accent-purple)}
+.h-hand{font-size:.8rem;color:var(--text-muted)}
+.ht-icon{display:none}
+
+/* --- КАРТОЧКА --- */
+.auth-card{position:relative;z-index:1;width:100%;padding:30px}
+.top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:15px;border-bottom:1px solid rgba(255,255,255,.08);gap:10px}
+.top-bar-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn-home{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:rgba(255,255,255,.05);color:var(--accent-cyan);border:1px solid rgba(0,242,254,.3);border-radius:10px;text-decoration:none;transition:all .25s ease;flex-shrink:0}
+.btn-home:hover{background:rgba(0,242,254,.15);border-color:rgba(0,242,254,.6);box-shadow:0 0 15px rgba(0,242,254,.3);color:#fff}
+.btn-home svg{width:18px;height:18px;fill:currentColor}
+.badge{background:rgba(255,255,255,.05);padding:6px 12px;border-radius:10px;font-size:.85rem;border:1px solid rgba(255,255,255,.1)}
+.badge-cyan{color:var(--accent-cyan);border-color:rgba(0,242,254,.3);font-weight:600}
+.badge-purple{color:var(--accent-purple);border-color:rgba(157,78,221,.4);font-weight:600}
+.badge-warning{color:var(--warning);border-color:rgba(255,183,3,.4);font-weight:600}
+.timer-badge{color:var(--accent-cyan);font-family:monospace;font-size:1.1rem;font-weight:700;white-space:nowrap;transition:all .3s ease}
+.timer-badge.warning-time{color:var(--danger);border-color:rgba(255,85,85,.5);animation:pulse .8s infinite alternate}
+
+/* Кнопки с бликом */
+.btn-def{position:relative;display:inline-block;width:100%;padding:12px 20px;border-radius:12px;background:rgba(255,255,255,.05);color:#00f2fe;border:1px solid rgba(0,242,254,.3);font-size:.95rem;font-weight:600;cursor:pointer;text-align:center;transition:all .25s cubic-bezier(.4,0,.2,1);overflow:hidden}
+.btn-def::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);transition:left .5s ease}
+.btn-def:hover:not(:disabled)::before{left:100%}
+.btn-def:hover:not(:disabled){background:rgba(0,242,254,.15);border-color:rgba(0,242,254,.6);box-shadow:0 0 20px rgba(0,242,254,.25)}
+.btn-def:active:not(:disabled){transform:scale(.98)}
+.btn-def:disabled{opacity:.35;cursor:not-allowed}
+.btn-fold{color:var(--danger);border-color:rgba(255,85,85,.35)}
+.btn-fold:hover:not(:disabled){background:rgba(255,85,85,.15)!important;border-color:var(--danger)!important;box-shadow:0 0 20px rgba(255,85,85,.25)!important}
+.btn-raise{color:var(--accent-purple);border-color:rgba(157,78,221,.45)}
+.btn-raise:hover:not(:disabled){background:rgba(157,78,221,.15)!important;border-color:var(--accent-purple)!important;box-shadow:0 0 20px rgba(157,78,221,.3)!important}
+.btn-sm{padding:7px 10px;font-size:.8rem;border-radius:10px;color:var(--text-muted);border-color:rgba(255,255,255,.15)}
+
+/* --- СТОЛ --- */
+.seat.me{border-color:rgba(157,78,221,.4)}
+.seat.active{border-color:var(--accent-cyan);animation:seatGlow .9s infinite alternate}
+.seat.folded{opacity:.4;filter:grayscale(1)}
+.seat.winner{border-color:var(--success);box-shadow:0 0 22px rgba(0,230,118,.4)}
+.av{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1b2130;color:var(--text-muted);font-weight:700;border:2px solid rgba(255,255,255,.22);object-fit:cover;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.seat.active .av,.seat.me .av{border-color:var(--accent-cyan);box-shadow:0 0 12px rgba(0,242,254,.35)}
+.s-name{font-size:.85rem;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-stack{font-size:.8rem;color:var(--success);font-weight:700;font-family:monospace}
+.s-last{font-size:.7rem;color:var(--text-muted);min-height:1em}
+.dealer{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:var(--warning);color:#1a1200;font-size:.7rem;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid #12161f;animation:pop .4s var(--ease-spring)}
+.mini-cards{display:flex;gap:3px;min-height:42px;align-items:center}
+/* карты никогда не растягиваются flex-контейнером — иначе ломается пропорция 5:7 (на мобилках «сплющивались») */
+.pc{flex:none;align-self:center}
+.table-wrap{position:relative;width:100%;aspect-ratio:16/11;margin:78px 0 44px}
+.table-rail{position:absolute;inset:9% 6%;border-radius:50%;padding:14px;background:linear-gradient(145deg,#1c2333,#0d1017);border:1px solid rgba(157,78,221,.4);box-shadow:0 0 40px rgba(157,78,221,.18),inset 0 0 30px rgba(0,0,0,.6)}
+.felt{width:100%;height:100%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(0,242,254,.13),rgba(157,78,221,.08) 70%),#0f1a22;border:1px solid rgba(0,242,254,.22);box-shadow:inset 0 0 45px rgba(0,0,0,.55);text-align:center}
+.seat{position:absolute;transform:translate(-50%,-50%);width:96px;padding:8px 6px;background:rgba(18,22,31,.92);border:1px solid rgba(255,255,255,.1);border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;transition:border-color .3s ease,box-shadow .3s ease,opacity .3s ease;z-index:2}
+.bet-chip{position:absolute;transform:translate(-50%,-50%);padding:3px 9px;border-radius:999px;background:rgba(255,183,3,.12);border:1px solid rgba(255,183,3,.5);color:var(--warning);font-family:monospace;font-size:.78rem;font-weight:700;z-index:1;animation:pop .35s var(--ease-spring)}
+.board{--bw:clamp(40px,9.5vw,58px)}
+.board .pc{width:var(--bw)}
+.board{margin-top:4px}
+
+.pot{font-size:.9rem;color:var(--text-muted);margin-bottom:8px}
+.pot b{color:var(--warning);font-family:monospace;font-size:1.2rem}
+.stage{font-size:.75rem;color:var(--accent-purple);font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+.board{display:flex;justify-content:center;gap:8px;flex-wrap:nowrap}
+
+/* Карты */
+.pc{width:clamp(44px,11vw,58px);aspect-ratio:5/7;position:relative;container-type:inline-size;border-radius:9px;background:var(--pc-bg);border:1px solid var(--pc-border);transition:transform .25s var(--ease-out),box-shadow .25s ease,opacity .25s ease,border-color .25s ease;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;line-height:1.05;color:var(--text-main);box-shadow:0 6px 16px rgba(0,0,0,.5);flex-shrink:0}
+.pc.su-s{color:var(--pc-s)}.pc.su-h{color:var(--pc-h)}.pc.su-d{color:var(--pc-d)}.pc.su-c{color:var(--pc-c)}
+.pc.deal{animation:dealIn .5s var(--ease-out) backwards;animation-delay:var(--d,0s)}
+.pc.back{background:var(--pc-back-frame);border-color:var(--pc-border)}
+.pc.empty{background:transparent;border:1px dashed rgba(255,255,255,.12);box-shadow:none}
+.pc.big{width:clamp(56px,16vw,76px)}
+.pc.mini{width:30px;border-radius:5px}
+
+.my-hand{display:flex;align-items:center;justify-content:center;gap:14px;margin:-14px 0 6px;position:relative;z-index:3}
+.my-hand .pc{border-color:rgba(157,78,221,.6)}
+.my-name{text-align:center;color:var(--accent-cyan);font-weight:700;font-size:.9rem;min-height:1.3em;margin-bottom:14px}
+
+/* Действия */
+.actions{display:flex;flex-direction:column;gap:10px}
+.act-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.raise-box{padding:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:14px;display:flex;flex-direction:column;gap:10px}
+.raise-top{display:flex;gap:10px;align-items:center}
+.raise-top input[type=range]{flex:1;accent-color:var(--accent-purple)}
+.raise-top input[type=number]{width:90px;padding:8px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);color:var(--text-main);font-family:monospace;font-size:.95rem;outline:none}
+.raise-top input[type=number]:focus{border-color:var(--accent-purple)}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.status-line{text-align:center;color:var(--text-muted);font-size:.9rem;margin-bottom:12px;min-height:1.3em}
+.results{margin:6px 0 14px;display:flex;flex-direction:column;gap:8px}
+.result-item{background:rgba(0,230,118,.06);border:1px solid rgba(0,230,118,.3);padding:10px 14px;border-radius:10px;display:flex;justify-content:space-between;gap:10px;animation:slideIn .4s var(--ease-out) backwards}
+.result-item span:last-child{color:var(--success);font-weight:700;font-family:monospace}
+.r-hand{font-size:.78rem;color:var(--text-muted)}
+@media(max-width:600px){.table-wrap{aspect-ratio:1/1.1;margin:66px 0 40px}.table-rail{inset:8% 3%}.seat{width:80px;padding:6px 4px}.s-name{font-size:.75rem}.av{width:34px;height:34px}.auth-card{padding:22px 16px}.board{gap:5px}.glow-sphere-1,.glow-sphere-2{display:none}}
+
+/* --- СТИЛИ КАРТ (переменные наследуются: работает и в игре, и в превью) --- */
+:root{--pc-bg:linear-gradient(160deg,#1c2333,#12161f);--pc-border:rgba(0,242,254,.3);--pc-s:#f0f4f8;--pc-c:#f0f4f8;--pc-h:#ff5555;--pc-d:#ff5555}
+[data-cards="classic"]{--pc-bg:linear-gradient(160deg,#fff,#e8ebf0);--pc-border:#c9ced8;--pc-s:#12161f;--pc-c:#12161f;--pc-h:#d62828;--pc-d:#d62828}
+[data-cards="neon"]{--pc-bg:linear-gradient(160deg,#1c2333,#12161f);--pc-border:rgba(0,242,254,.3);--pc-s:#f0f4f8;--pc-c:#f0f4f8;--pc-h:#ff5555;--pc-d:#ff5555}
+[data-cards="four"]{--pc-bg:linear-gradient(160deg,#1c2333,#12161f);--pc-border:rgba(255,255,255,.25);--pc-s:#f0f4f8;--pc-h:#ff5555;--pc-d:#4da8ff;--pc-c:#00e676}
+[data-cards="gold"]{--pc-bg:linear-gradient(160deg,#2a210d,#14100a);--pc-border:rgba(255,183,3,.55);--pc-s:#ffd166;--pc-c:#ffd166;--pc-h:#ff8a65;--pc-d:#ff8a65}
+
+/* --- ПОДСВЕТКА КОМБИНАЦИЙ --- */
+.pc.hl{border-color:var(--warning);box-shadow:0 0 16px rgba(255,183,3,.75);transform:translateY(-5px)}
+.pc.mini.hl{transform:translateY(-2px);box-shadow:0 0 10px rgba(255,183,3,.75)}
+.pc.dim{opacity:.35}
+
+/* --- ПАНЕЛЬ ИНСТРУМЕНТОВ --- */
+.tools-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:nowrap}
+.btn-def.auto{width:auto;padding:8px 14px}
+.btn-bonus{color:var(--warning);border-color:rgba(255,183,3,.45)}
+.btn-bonus:hover:not(:disabled){background:rgba(255,183,3,.14)!important;border-color:var(--warning)!important;box-shadow:0 0 20px rgba(255,183,3,.25)!important}
+
+/* --- ПРАВАЯ ПАНЕЛЬ: КОМБИНАЦИИ --- */
+.combo-sidebar{margin:16px 0 0}
+.combo-list{max-height:520px}
+.combo-card.current{border-color:var(--warning);background:rgba(255,183,3,.08);box-shadow:0 0 14px rgba(255,183,3,.2)}
+.c-head{display:flex;justify-content:space-between;align-items:center;font-size:.85rem;font-weight:700;color:var(--accent-purple)}
+.c-head span{color:var(--text-muted);font-weight:600;font-size:.72rem}
+.c-cards{display:flex;gap:3px;margin:4px 0 2px}
+
+/* --- МОДАЛКА НАСТРОЕК --- */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,7,10,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:fadeIn .25s ease}
+.modal-card{position:relative;width:100%;max-width:460px;padding:28px 24px}
+.modal-card h2{font-size:1.25rem;margin-bottom:18px}
+.modal-close{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#fff;cursor:pointer;transition:all .25s var(--ease-out)}
+.modal-close:hover{background:rgba(255,85,85,.8);border-color:var(--danger);transform:rotate(90deg) scale(1.08)}
+.set-title{font-size:.8rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
+.style-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.style-opt{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:var(--text-main);font-weight:600;font-size:.9rem;cursor:pointer;transition:all .25s ease}
+.style-opt:hover{border-color:rgba(0,242,254,.5);background:rgba(0,242,254,.06)}
+.style-opt.active{border-color:var(--accent-cyan);box-shadow:0 0 18px rgba(0,242,254,.3);background:rgba(0,242,254,.08)}
+.prev-cards{display:flex;gap:4px}
+.pc.prev{width:44px;border-radius:6px}
+.modal-card.wide{max-width:680px;max-height:92vh;overflow-y:auto;scrollbar-width:thin}
+.tabs{display:flex;gap:6px;margin-bottom:14px;padding:4px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.tab{flex:1;padding:9px 10px;border-radius:9px;border:0;background:transparent;color:var(--text-muted);font-weight:700;font-size:.9rem;cursor:pointer;transition:all .25s ease}
+.tab:hover{color:var(--text-main)}
+.tab.active{background:linear-gradient(135deg,rgba(0,242,254,.18),rgba(157,78,221,.22));color:#fff;box-shadow:0 0 14px rgba(0,242,254,.2)}
+.skin-hint{font-size:.8rem;color:var(--text-muted);margin:0 0 12px;line-height:1.4}
+.style-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.style-opt{position:relative;animation:tagPop .35s var(--ease-spring) backwards}
+.style-opt small{font-size:.72rem;font-weight:700;color:var(--warning)}
+.style-opt small.owned{color:var(--text-muted)}
+.style-opt.active small{color:var(--accent-cyan)}
+.style-opt.locked .prev-cards{filter:saturate(.6)}
+.style-opt .off{position:absolute;top:6px;left:6px;font-size:.62rem;color:var(--danger)}
+.skin-actions{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.pc.photo{background-size:cover;background-position:center}
+.pc.photo .cn{padding:1.5cqw 2.5cqw;border-radius:4px;background:rgba(10,12,16,.5);text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.pc.back.photo::after{display:none}
+.pc.back.photo{background-color:#12161f}
+/* редактор скинов */
+.ed-grid{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:14px}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:.78rem;color:var(--text-muted)}
+.fld input,.adm-input{padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);color:var(--text-main);font-size:.9rem;outline:none;transition:border-color .2s}
+.fld input:focus,.adm-input:focus{border-color:var(--accent-cyan)}
+.colors{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.colors label{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);font-size:.95rem}
+.colors input[type=color]{width:30px;height:26px;border:0;background:none;cursor:pointer;padding:0}
+.rank-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px;margin-bottom:14px}
+.rank-slot{position:relative;aspect-ratio:5/7;border-radius:8px;border:1px dashed rgba(0,242,254,.35);background:rgba(255,255,255,.03) center/cover no-repeat;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .25s ease;overflow:hidden}
+.rank-slot:hover{border-color:var(--accent-cyan);box-shadow:0 0 12px rgba(0,242,254,.3);transform:translateY(-2px)}
+.rank-slot.has{border-style:solid;border-color:rgba(157,78,221,.6)}
+.rank-slot b{font-family:Georgia,serif;font-size:1.1rem;padding:2px 7px;border-radius:6px;background:rgba(10,12,16,.6)}
+.rank-slot input{display:none}
+.rank-slot .x{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;border:0;background:rgba(255,85,85,.85);color:#fff;font-size:.65rem;cursor:pointer;display:none}
+.rank-slot.has .x{display:block}
+.drop{display:flex;align-items:center;justify-content:center;gap:8px;padding:18px;border-radius:12px;border:1px dashed rgba(0,242,254,.4);color:var(--accent-cyan);font-weight:600;cursor:pointer;margin-bottom:14px;transition:all .25s ease}
+.drop:hover{background:rgba(0,242,254,.06);box-shadow:0 0 16px rgba(0,242,254,.2)}
+.drop input{display:none}
+.big-prev{justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;padding:14px;border-radius:12px;background:radial-gradient(ellipse at center,rgba(0,242,254,.1),transparent 70%),#0f1a22}
+.big-prev .pc{width:64px}
+/* админка */
+.adm-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+.adm-form .pend{color:var(--warning);font-size:.7rem}
+.adm-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);margin-bottom:8px;flex-wrap:wrap;animation:slideIn .3s var(--ease-out) backwards}
+.adm-row .prev-cards .pc{width:30px}
+.adm-info{flex:1;min-width:120px;display:flex;flex-direction:column;gap:2px}
+.adm-info small{color:var(--text-muted);font-size:.72rem}
+.adm-row .adm-input{width:90px}
+.adm-row label{font-size:.78rem;color:var(--text-muted);display:flex;align-items:center;gap:4px}
+.adm-note{font-size:.8rem;color:var(--warning);margin-bottom:10px;min-height:1em}
+.btn-admin{color:var(--warning);border-color:rgba(255,183,3,.4)}
+/* карты борда: закрытые с начала раздачи, открываются переворотом */
+/* карты борда: закрытые — одна рубашка, открытые — одно лицо; 3D-переворот только на время анимации,
+   стороны переключаются ровно на 90° (не полагаемся на backface-visibility — он «просвечивал») */
+@keyframes flipOpen{0%{transform:rotateY(0);animation-timing-function:ease-in}40%{transform:translateY(-16px) rotateY(90deg) scale(1.16);animation-timing-function:ease-out}75%{transform:translateY(-4px) rotateY(196deg) scale(1.04)}100%{transform:rotateY(180deg)}}
+@keyframes faceOut{0%,39.9%{opacity:1}40%,100%{opacity:0}}
+@keyframes faceIn{0%,39.9%{opacity:0}40%,100%{opacity:1}}
+@keyframes dealFly{from{opacity:0;transform:translate(0,-70px) rotate(-28deg) scale(.55)}to{opacity:1;transform:none}}
+@keyframes revealFlash{0%{opacity:0;transform:scale(.9)}35%{opacity:1;transform:scale(1.06)}100%{opacity:0;transform:scale(1.15)}}
+.bslot{position:relative;flex:none;width:var(--bw);aspect-ratio:5/7;perspective:700px}
+.bslot>.pc,.flip-face .pc{width:100%}
+.bslot.dealt{animation:dealFly .55s var(--ease-spring) var(--dd) backwards}
+.flip-inner{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(180deg);animation:flipOpen .8s linear var(--fd) backwards}
+.flip-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip-back{animation:faceOut .8s linear var(--fd) forwards}
+.flip-front{transform:rotateY(180deg);animation:faceIn .8s linear var(--fd) backwards}
+.bslot.flipping::after{content:'';position:absolute;inset:-5px;border-radius:12px;pointer-events:none;opacity:0;box-shadow:0 0 28px rgba(0,242,254,.75),inset 0 0 14px rgba(157,78,221,.5);animation:revealFlash .9s ease calc(var(--fd) + .3s)}
+/* просмотр карты по нажатию — без анимаций */
+#board .pc:not(.empty),#myHand .pc,#seats .pc,#comboList .pc,#results .pc{cursor:zoom-in}
+#cardZoom{position:fixed;inset:0;z-index:10005;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:rgba(5,7,10,.88);cursor:zoom-out}
+#cardZoom .pc{width:min(72vw,300px);transform:none!important;opacity:1!important;filter:none!important;animation:none!important;cursor:zoom-out}
+#cardZoom .z-label{color:var(--text-muted);font-size:.95rem}
+/* комбинация у открывших карты; переворот их карт */
+.s-combo{font-size:.68rem;font-weight:800;color:var(--warning);white-space:nowrap;text-shadow:0 0 8px rgba(255,183,3,.5);animation:tagPop .4s var(--ease-spring) backwards}
+.seat.winner .s-combo{color:var(--success);text-shadow:0 0 8px rgba(0,230,118,.6)}
+@keyframes miniReveal{0%{transform:rotateY(90deg) scale(1.7);filter:brightness(2.2)}55%{transform:rotateY(-14deg) scale(1.3);filter:brightness(1.3)}100%{transform:none;filter:none}}
+.pc.shown{width:44px;border-radius:5px}
+.pc.shown.reveal{animation:miniReveal .75s var(--ease-spring) var(--d) backwards}
+@media(max-width:600px){.pc.shown{width:32px;border-radius:4px}}
+@media(max-width:420px){.pc.shown{width:25px;border-radius:3px}}
+.result-item.shown{background:rgba(255,183,3,.06);border-color:rgba(255,183,3,.3)}
+.result-item.shown span:last-child{color:var(--warning)}
+@keyframes showPulse{0%,100%{box-shadow:0 0 14px rgba(255,183,3,.3)}50%{box-shadow:0 0 26px rgba(255,183,3,.65)}}
+.btn-def.btn-show{position:absolute;left:50%;top:73.5%;transform:translate(-50%,-50%);z-index:7;width:auto;padding:10px 18px;white-space:nowrap;
+  color:var(--warning);border-color:rgba(255,183,3,.6);background:rgba(18,22,31,.92);animation:tagPop .35s var(--ease-spring),showPulse 1.6s ease-in-out .35s infinite}
+.btn-def.btn-show:active:not(:disabled){transform:translate(-50%,-50%) scale(.96)}
+@media(max-width:420px){.btn-def.btn-show{top:60%;padding:8px 14px;font-size:.85rem}}
+/* магазин: баланс */
+.shop-balance{display:inline-flex;align-items:center;gap:6px;margin:-6px 0 14px;padding:6px 12px;border-radius:10px;background:rgba(0,230,118,.08);border:1px solid rgba(0,230,118,.35);color:var(--success);font-family:monospace;font-weight:800}
+/* перемешивание колоды перед раздачей */
+.shuffle{position:absolute;left:50%;top:50%;width:46px;aspect-ratio:5/7;transform:translate(-50%,-50%);z-index:6;pointer-events:none}
+.sh-card{position:absolute;inset:0}
+.sh-card .pc{width:100%;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.sh-card.l{animation:shL 1s var(--ease-out) calc(var(--i) * .035s) both}
+.sh-card.r{animation:shR 1s var(--ease-out) calc(var(--i) * .035s + .017s) both}
+@keyframes shL{0%{transform:translate(0,calc(var(--i) * -1px));opacity:0}12%{opacity:1}30%{transform:translate(-75%,-4%) rotate(-14deg)}55%{transform:translate(-60%,2%) rotate(-7deg)}82%{transform:translate(0,calc(var(--i) * -1.5px)) rotate(0)}100%{transform:translate(0,0);opacity:0}}
+@keyframes shR{0%{transform:translate(0,calc(var(--i) * -1px));opacity:0}12%{opacity:1}30%{transform:translate(75%,-4%) rotate(14deg)}55%{transform:translate(60%,2%) rotate(7deg)}82%{transform:translate(0,calc(var(--i) * -1.5px)) rotate(0)}100%{transform:translate(0,0);opacity:0}}
+@media(max-width:420px){.shuffle{width:34px}}
+/* выпадающие панели истории и комбинаций — поверх стола внутри окна */
+@keyframes panelIn{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+.panel-pop{position:absolute;top:118px;left:16px;z-index:30;width:min(320px,calc(100% - 32px));max-height:min(72vh,600px);padding:14px;display:flex;flex-direction:column;gap:10px;background:rgba(14,17,25,.97);animation:panelIn .25s var(--ease-out)}
+.panel-pop.panel-right{left:auto;right:16px}
+.panel-pop .history-list{max-height:none;flex:1;min-height:0}
+/* горизонтальная раскладка на широком экране: стол слева, управление справа */
+.play-side{display:flex;flex-direction:column;gap:12px}
+@media(min-width:1000px){
+ .layout{max-width:1180px}
+ .play-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:center}
+ .play-side{padding:16px;border-radius:16px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);min-height:260px;justify-content:center}
+ .play-side .status-line{margin-bottom:0}
+ .table-wrap{aspect-ratio:16/10;margin:62px 0 14px}
+ .pc.big{width:64px}
+ .auth-card{padding:24px 28px}
+ .top-bar{margin-bottom:14px;padding-bottom:12px}
+}
+/* админка: список пользователей */
+.adm-search{width:100%;margin-bottom:8px}
+.user-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;margin-bottom:12px;scrollbar-width:thin;scrollbar-color:rgba(0,242,254,.3) transparent}
+.user-row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);color:var(--text-main);text-align:left;cursor:pointer;transition:all .2s ease;animation:slideIn .3s var(--ease-out) backwards}
+.user-row:hover{border-color:rgba(0,242,254,.4);background:rgba(0,242,254,.05)}
+.user-row.sel{border-color:var(--accent-cyan);background:rgba(0,242,254,.1);box-shadow:0 0 14px rgba(0,242,254,.25)}
+.u-av{position:relative;flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,var(--accent-cyan),var(--accent-purple));display:flex;align-items:center;justify-content:center;font-weight:800;color:#0a0c10}
+.u-av::before{content:attr(data-l)}
+.u-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.u-info{flex:1;min-width:0;display:flex;flex-direction:column}
+.u-info b,.u-info small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.u-info small{color:var(--text-muted);font-size:.74rem}
+.u-chips{font-family:monospace;font-weight:700;color:var(--success);white-space:nowrap}
+.picked{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;margin-bottom:10px;background:linear-gradient(135deg,rgba(0,242,254,.08),rgba(157,78,221,.12));border:1px solid rgba(0,242,254,.35);animation:tagPop .3s var(--ease-spring)}
+.quick-amt{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
+.quick-amt .btn-def{width:auto;padding:6px 10px}
+/* задник «случайное фото из галереи» (пока фото на раздачу не выбрано) */
+.pc.back.gal{background:linear-gradient(135deg,#9d4edd,#00f2fe)}
+.pc.back.up{background:linear-gradient(135deg,#00e676,#00f2fe)}
+.pc.back.up::after{content:'📤'}
+.pc.back.gal::after{content:'🎲'}
+.pc.back.gal::after,.pc.back.up::after{inset:0;display:flex;align-items:center;justify-content:center;font-size:44cqw;background:radial-gradient(circle,rgba(255,255,255,.25),transparent 70%);box-shadow:none}
+/* источник фото и кроппер */
+.src-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;padding:10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
+.src-title{font-weight:700;color:var(--accent-purple);font-size:.85rem;margin-right:4px}
+.src-bar label.btn-def{cursor:pointer}
+.src-bar input[type=file]{display:none}
+.gal-pick{display:flex;gap:6px;align-items:center}
+.gal-pick .adm-input{width:96px;padding:7px 9px}
+button.rank-slot{color:var(--text-main);font:inherit}
+.rank-slot.active{border-color:var(--warning);box-shadow:0 0 14px rgba(255,183,3,.45);transform:translateY(-2px)}
+.crop-box{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:12px}
+.crop-stage{padding:18px;border-radius:14px;background:repeating-conic-gradient(rgba(255,255,255,.04) 0 25%,transparent 0 50%) 0 0/18px 18px,#0f1a22;border:1px solid rgba(0,242,254,.2)}
+.pc.crop-frame{width:200px;cursor:grab;touch-action:none;user-select:none;background-repeat:no-repeat;box-shadow:0 0 0 2px rgba(0,242,254,.5),0 10px 30px rgba(0,0,0,.6)}
+.pc.crop-frame:active{cursor:grabbing}
+.pc.crop-frame .cn{pointer-events:none}
+.crop-tools{display:flex;align-items:center;gap:10px;width:100%;max-width:300px}
+.crop-tools input[type=range]{flex:1;accent-color:var(--accent-cyan)}
+.crop-empty{padding:26px;border-radius:12px;border:1px dashed rgba(0,242,254,.35);color:var(--text-muted);text-align:center;width:100%}
+@media(max-width:420px){.pc.crop-frame{width:170px}}
+/* лидерборд */
+.lb-list{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow-y:auto;scrollbar-width:thin}
+.lb-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);animation:slideIn .35s var(--ease-out) backwards}
+.lb-row.top1{border-color:rgba(255,183,3,.6);background:rgba(255,183,3,.08);box-shadow:0 0 18px rgba(255,183,3,.2)}
+.lb-row.top2{border-color:rgba(200,210,230,.5)}
+.lb-row.top3{border-color:rgba(205,127,50,.55)}
+.lb-row.me{border-color:var(--accent-cyan);box-shadow:0 0 14px rgba(0,242,254,.25)}
+.lb-place{width:28px;text-align:center;font-weight:800;color:var(--text-muted);font-family:monospace;flex:none}
+.lb-row.top1 .lb-place,.lb-row.top2 .lb-place,.lb-row.top3 .lb-place{font-size:1.25rem}
+#editorModal{z-index:10001}  /* редактор открывается поверх настроек и админки */
+#cropModal{z-index:10003}    /* расположение фото — поверх редактора */
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:10004;padding:10px 18px;border-radius:12px;background:rgba(18,22,31,.95);border:1px solid rgba(0,242,254,.4);box-shadow:0 8px 30px rgba(0,0,0,.5);animation:fadeIn .3s ease}
+
+/* --- РЕАЛИСТИЧНЫЕ КАРТЫ (размеры шрифтов в cqw = от ширины карты) --- */
+:root{--pc-back-frame:#12161f;--pc-back-a:rgba(157,78,221,.75);--pc-back-b:rgba(0,242,254,.18)}
+[data-cards="classic"]{--pc-back-frame:#fff;--pc-back-a:#c1272d;--pc-back-b:#f6dcdc}
+[data-cards="neon"]{--pc-back-frame:#12161f;--pc-back-a:rgba(157,78,221,.75);--pc-back-b:rgba(0,242,254,.18)}
+[data-cards="four"]{--pc-back-frame:#1c2333;--pc-back-a:#4da8ff;--pc-back-b:#12161f}
+[data-cards="gold"]{--pc-back-frame:#14100a;--pc-back-a:#ffb703;--pc-back-b:#2a210d}
+.pc{font-family:Georgia,'Times New Roman',serif;box-shadow:0 1px 2px rgba(0,0,0,.5),0 6px 14px rgba(0,0,0,.4)}
+.pc.sm{width:34px;border-radius:5px}
+.pc .cn{position:absolute;display:flex;flex-direction:column;align-items:center;line-height:1}
+.pc .cn.tl{top:5%;left:6%}
+.pc .cn.br{bottom:5%;right:6%;transform:rotate(180deg)}
+.pc .cn b{font-size:25cqw;font-weight:700;letter-spacing:-.06em}
+.pc .cn i{font-style:normal;font-size:21cqw;margin-top:-1cqw}
+.pc .cn.t10 b{font-size:20cqw;letter-spacing:-.12em}
+.pc .pips{position:absolute;inset:0}
+.pc .pips i{position:absolute;transform:translate(-50%,-50%);font-style:normal;font-size:22cqw;line-height:1}
+.pc .pips i.fl{transform:translate(-50%,-50%) rotate(180deg)}
+.pc .ace{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:64cqw;line-height:1}
+.pc .face{position:absolute;left:22%;right:22%;top:14%;bottom:14%;border:1px solid currentColor;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:52cqw;font-weight:700;background:linear-gradient(135deg,rgba(255,183,3,.2),rgba(157,78,221,.12))}
+.pc .face .fs{position:absolute;font-style:normal;font-size:19cqw;line-height:1}
+.pc .face .fs.t{top:4%;left:10%}.pc .face .fs.b{bottom:4%;right:10%;transform:rotate(180deg)}
+.pc.back::after{content:'';position:absolute;inset:7%;border-radius:3px;background:repeating-linear-gradient(45deg,var(--pc-back-a) 0 3px,transparent 3px 6px),repeating-linear-gradient(-45deg,var(--pc-back-a) 0 3px,var(--pc-back-b) 3px 6px);box-shadow:inset 0 0 0 1px var(--pc-back-a)}
+/* маленькие карты соперников: только индекс по центру */
+.pc.mini .pips,.pc.mini .face,.pc.mini .ace,.pc.mini .cn.br{display:none}
+.pc.mini .cn.tl{position:static}
+.pc.mini .cn b{font-size:46cqw}.pc.mini .cn i{font-size:42cqw}
+.tools-left{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;min-width:0}
+.tools-ico{flex:none}
+/* иконки панели — одинаковые квадраты, подпись во всплывающей подсказке */
+.btn-def.tool-ico{position:relative;overflow:visible;width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;font-size:1.05rem;flex:none}
+.btn-def.tool-ico.btn-admin{color:var(--warning)}
+.btn-def.tool-ico::before{display:none}  /* блик выходил за края кнопки (overflow: visible — ради счётчика) */
+.tools-left .btn-sm{white-space:nowrap}
+@media(max-width:420px){.btn-def.tool-ico{width:31px;height:31px;font-size:.88rem;border-radius:9px}.tools-left{gap:3px}.btn-stand .lbl{display:none}.tools-left .btn-sm{padding:6px 8px}.top-bar,.top-bar-left{flex-wrap:nowrap!important;gap:4px}.top-bar .badge{padding:5px 7px;font-size:.72rem;white-space:nowrap}.timer-badge{font-size:.85rem}.btn-home{width:32px;height:32px}}
+.btn-stand{color:var(--danger);border-color:rgba(255,85,85,.35)}
+.watch-note{text-align:center;color:var(--text-muted);font-size:.9rem;padding:10px 0}
+.watch-note a{color:var(--accent-cyan)}
+@media(max-width:600px){.seat{width:66px;gap:2px}.pc.mini{width:23px}.mini-cards{min-height:33px}.tag{font-size:.6rem}.s-stack{font-size:.72rem}.s-last{font-size:.62rem}}
+@media(max-width:420px){.auth-card{padding:18px 12px}.seat{width:58px;padding:5px 3px;border-radius:11px}.av{width:26px;height:26px;font-size:.75rem}.s-name{font-size:.66rem}.board{gap:4px;--bw:clamp(28px,8.4vw,40px)}.pc.big{width:clamp(56px,17vw,70px)}.bet-chip{font-size:.66rem;padding:2px 6px}.table-wrap{aspect-ratio:1/1.55;margin:58px 0 40px;--rx:41;--ry:44}.felt{justify-content:flex-start;padding-top:24%}.table-rail{inset:13% 9%}.mini-cards{min-height:25px}.pc.mini{width:18px;border-radius:3px}.seat{width:54px;gap:1px}.s-stack{font-size:.66rem}.dealer{width:17px;height:17px;font-size:.6rem}.my-hand{margin-top:-4px}.top-bar{flex-wrap:wrap}.badge{font-size:.75rem;padding:5px 9px}}
+
+/* --- СЛОТЫ ИГРОКОВ: плавная пересадка, появление и уход --- */
+@keyframes seatIn{from{opacity:0;scale:.3;filter:blur(6px)}to{opacity:1;scale:1;filter:none}}
+@keyframes seatOut{to{opacity:0;scale:.4;filter:blur(6px)}}
+@keyframes chipPop{from{scale:0}to{scale:1}}
+@keyframes floatUp{0%{opacity:0;transform:translate(-50%,0) scale(.6)}15%{opacity:1;transform:translate(-50%,-14px) scale(1.15)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
+@keyframes ringDrain{0%{stroke-dashoffset:0;stroke:var(--accent-cyan)}65%{stroke:var(--warning)}100%{stroke-dashoffset:100;stroke:var(--danger)}}
+@keyframes tagPop{from{opacity:0;scale:.5}to{opacity:1;scale:1}}
+@keyframes potBump{50%{scale:1.25;color:#fff}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes barDrain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes winGlow{0%,100%{box-shadow:0 0 18px rgba(0,230,118,.35)}50%{box-shadow:0 0 34px rgba(0,230,118,.75)}}
+.seat-slot{position:absolute;transform:translate(-50%,-50%);z-index:2;transition:left .7s var(--ease-out),top .7s var(--ease-out);animation:seatIn .55s var(--ease-spring) backwards}
+.seat-slot.leaving{animation:seatOut .4s ease forwards;pointer-events:none}
+.seat-slot .seat{position:relative;transform:none;left:auto;top:auto}
+.seat.winner{animation:winGlow 1.2s ease-in-out infinite}
+.seat.waiting-next{opacity:.65;border-style:dashed}
+.seat.offline .av{filter:grayscale(1) brightness(.6)}
+.av-wrap{position:relative;display:flex}
+.ring{position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);transform:rotate(-90deg);pointer-events:none}
+.ring circle{fill:none;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:100;animation:ringDrain linear forwards}
+.tag{font-size:.66rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:var(--text-muted);white-space:nowrap;animation:tagPop .35s var(--ease-spring)}
+.tag.ok{color:var(--success);border-color:rgba(0,230,118,.45);background:rgba(0,230,118,.08)}
+.tag.off{color:var(--danger);border-color:rgba(255,85,85,.45);background:rgba(255,85,85,.08)}
+.bet-chip{transition:left .5s var(--ease-out),top .5s var(--ease-out),opacity .5s ease;animation:chipPop .35s var(--ease-spring)}
+.bet-chip.collect{left:50%!important;top:50%!important;opacity:0}
+.fly-chip{position:absolute;z-index:5;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe08a,var(--warning) 55%,#b07800);border:2px dashed rgba(255,255,255,.55);box-shadow:0 0 12px rgba(255,183,3,.6);transition:left .8s var(--ease-out),top .8s var(--ease-out),opacity .3s ease .6s;pointer-events:none}
+.win-float{position:absolute;left:50%;top:-6px;z-index:6;color:var(--success);font-family:monospace;font-weight:900;font-size:1.05rem;text-shadow:0 0 12px rgba(0,230,118,.8);white-space:nowrap;pointer-events:none;animation:floatUp 1.8s var(--ease-out) forwards}
+#pot.bump{display:inline-block;animation:potBump .45s var(--ease-spring)}
+.lobby{display:flex;flex-direction:column;gap:10px}
+.btn-ready{color:var(--success);border-color:rgba(0,230,118,.45)}
+.btn-ready:hover:not(:disabled){background:rgba(0,230,118,.14)!important;border-color:var(--success)!important;box-shadow:0 0 20px rgba(0,230,118,.3)!important}
+.btn-ready.is-ready{color:var(--text-muted);border-color:rgba(255,255,255,.2)}
+.btn-join{background:linear-gradient(90deg,rgba(0,242,254,.08),rgba(157,78,221,.18),rgba(0,242,254,.08));background-size:200% 100%;animation:shimmer 3s linear infinite}
+.next-hand{display:flex;flex-direction:column;gap:6px;align-items:center;color:var(--text-muted);font-size:.85rem}
+.next-bar{width:100%;height:4px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.next-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-cyan),var(--accent-purple));transform-origin:left;animation:barDrain linear forwards}
+.felt{transition:box-shadow .6s ease}
+.felt.hot{box-shadow:inset 0 0 45px rgba(0,0,0,.55),0 0 40px rgba(0,230,118,.25)}
+
+</style>
+</head>
+<body>
+<div class="glow-sphere-1"></div><div class="glow-sphere-2"></div>
+
+<div class="layout">
+<div class="auth-card glass">
+  <div class="top-bar">
+    <div class="top-bar-left">
+      <a href="/" class="btn-home" title="На главную"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></a>
+      <div class="badge badge-purple" title="Раздача">🃏 #<span id="handNo">0</span></div>
+      <div class="badge badge-warning" title="Блайнды">🪙 <span id="blinds">—</span></div>
+      <div class="badge badge-cyan" title="Игроки">👥 <span id="playersCount">0</span></div>
+    </div>
+    <div class="badge timer-badge" id="timerBadge">⏱ <span id="timer">00:00</span></div>
+  </div>
+
+  <div class="tools-row">
+    <div class="tools-left">
+      <button id="btnBonus" class="btn-def btn-sm btn-bonus auto hidden" onclick="claimBonus()" title="Бонус">💰</button>
+      <button id="btnStand" class="btn-def btn-sm btn-stand auto hidden" onclick="leaveGame()" title="Выйти из-за стола">🚪<span class="lbl"> Выйти</span></button>
+      <span id="bankChips" class="badge hidden" title="Баланс"></span>
+    </div>
+    <div class="tools-left tools-ico">
+      <button id="btnHistory" class="btn-def tool-ico" onclick="togglePanel('historySidebar')" title="Последние раздачи">📜<span id="historyCount" class="history-count">0</span></button>
+      <button id="btnCombos" class="btn-def tool-ico" onclick="togglePanel('comboSidebar')" title="Комбинации">🏅</button>
+      {% if is_admin %}<button class="btn-def tool-ico btn-admin" onclick="openAdmin()" title="Админ-панель">🛠</button>{% endif %}
+      <button class="btn-def tool-ico" onclick="openLeaders()" title="Лидеры">🏆</button>
+      <button class="btn-def tool-ico" onclick="openSettings()" title="Магазин">🛒</button>
+      <button id="btnSound" class="btn-def tool-ico" onclick="toggleSound()" title="Звук">🔊</button>
+    </div>
+  </div>
+
+  <!-- выпадающие панели: открываются поверх стола -->
+  <aside id="historySidebar" class="panel-pop glass hidden">
+    <div class="history-title"><div>📜 Последние раздачи</div>
+      <button class="icon-btn" type="button" onclick="togglePanel('historySidebar')" title="Закрыть">✕</button></div>
+    <div id="historyList" class="history-list"></div>
+  </aside>
+  <aside id="comboSidebar" class="panel-pop panel-right glass hidden">
+    <div class="history-title"><div>🏅 Комбинации</div>
+      <button class="icon-btn" type="button" onclick="togglePanel('comboSidebar')" title="Закрыть">✕</button></div>
+    <div id="comboList" class="history-list combo-list"></div>
+  </aside>
+
+  <!-- на широком экране: стол слева, управление справа -->
+  <div class="play-grid">
+    <div class="play-main">
+      <div class="table-wrap">
+        <div class="table-rail"><div id="felt" class="felt">
+          <div id="stage" class="stage">Ожидание</div>
+          <div class="pot">Банк: <b id="pot">0</b></div>
+          <div id="board" class="board"></div>
+        </div></div>
+        <div id="seats"></div>
+        <div id="shuffle"></div>
+        <!-- на итогах — прямо на столе, чтобы не листать вниз -->
+        <button id="btnShow" class="btn-def btn-show hidden" onclick="showCards()">👁 Показать карты</button>
+      </div>
+      <div id="myHand" class="my-hand"></div>
+      <div id="myName" class="my-name"></div>
+    </div>
+
+    <div class="play-side">
+      <div id="statusLine" class="status-line"></div>
+
+      <!-- Лобби: присоединиться / готов -->
+      <div id="screenLobby" class="lobby">
+        <button id="btnJoin" class="btn-def btn-join hidden" onclick="joinGame()">🪑 Сесть за стол</button>
+        <button id="btnReady" class="btn-def btn-ready hidden" onclick="toggleReady()">✅ Готов</button>
+      </div>
+      <div id="watchNote" class="watch-note hidden"></div>
+
+      <!-- Итоги раздачи -->
+      <div id="screenResults" class="hidden">
+        <div id="results" class="results"></div>
+        <div id="nextHand" class="next-hand"></div>
+      </div>
+
+      <!-- Ставки -->
+      <div id="screenActions" class="actions hidden">
+        <div class="act-row">
+          <button id="btnFold" class="btn-def btn-fold" onclick="sendAction('fold')">Фолд</button>
+          <button id="btnCall" class="btn-def" onclick="sendCallOrCheck()">Чек</button>
+        </div>
+        <div class="raise-box">
+          <div class="raise-top">
+            <input id="raiseRange" type="range" oninput="syncRaise(this.value)">
+            <input id="raiseNum" type="number" onchange="syncRaise(this.value)">
+          </div>
+          <div class="quick">
+            <button class="btn-def btn-sm" onclick="quickRaise(.5)">½ банка</button>
+            <button class="btn-def btn-sm" onclick="quickRaise(.75)">¾ банка</button>
+            <button class="btn-def btn-sm" onclick="quickRaise(1)">Банк</button>
+            <button class="btn-def btn-sm" onclick="quickRaise('all')">Олл-ин</button>
+          </div>
+          <button id="btnRaise" class="btn-def btn-raise" onclick="sendRaise()">Рейз</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<!-- НАСТРОЙКИ: скины -->
+<div id="settingsModal" class="modal hidden" onclick="if(event.target===this)closeSettings()">
+  <div class="modal-card glass wide">
+    <button class="modal-close" type="button" onclick="closeSettings()">✕</button>
+    <h2>🛒 Магазин</h2>
+    <div id="shopBalance" class="shop-balance hidden"></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="front" onclick="setSkinTab('front')">🂡 Лицо карт</button>
+      <button class="tab" data-tab="back" onclick="setSkinTab('back')">🂠 Задник</button>
+    </div>
+    <div id="skinHint" class="skin-hint"></div>
+    <div id="styleGrid" class="style-grid"></div>
+    <div id="skinActions" class="skin-actions"></div>
+  </div>
+</div>
+
+<!-- РЕДАКТОР СКИНА (админ: лицо/задник; игрок: свой задник) -->
+<div id="editorModal" class="modal hidden" onclick="if(event.target===this)closeEditor()">
+  <div class="modal-card glass wide">
+    <button class="modal-close" type="button" onclick="closeEditor()">✕</button>
+    <h2 id="edTitle">Новый скин</h2>
+    <div class="ed-grid">
+      <label class="fld"><span>Название</span><input id="edName" maxlength="60" placeholder="Например, «Космос»"></label>
+      <label class="fld" id="edPriceBox"><span>Цена, 🪙 (0 — бесплатно)</span><input id="edPrice" type="number" min="0" value="0"></label>
+    </div>
+    <div id="edBack">
+      <div id="edBackBar" class="src-bar"></div>
+      <div id="edBackCrop" class="crop-box"></div>
+    </div>
+    <div id="edFront">
+      <div class="set-title">Цвета</div>
+      <div class="colors">
+        <label>Фон <input type="color" id="edBg" value="#ffffff" oninput="edPreview()"></label>
+        <label>♠ <input type="color" id="edColor_s" value="#12161f" oninput="edPreview()"></label>
+        <label>♥ <input type="color" id="edColor_h" value="#d62828" oninput="edPreview()"></label>
+        <label>♦ <input type="color" id="edColor_d" value="#d62828" oninput="edPreview()"></label>
+        <label>♣ <input type="color" id="edColor_c" value="#12161f" oninput="edPreview()"></label>
+      </div>
+      <div class="set-title">Фото рангов (необязательно)</div>
+      <div id="edRanks" class="rank-grid"></div>
+      <div id="edRankBar" class="src-bar"></div>
+    </div>
+    <div class="set-title">Превью</div>
+    <div id="edPreviewBox" class="prev-cards big-prev"></div>
+    <div id="edNote" class="skin-hint"></div>
+    <button id="edSave" class="btn-def" onclick="edSubmit()">Сохранить</button>
+  </div>
+</div>
+
+<!-- РАСПОЛОЖЕНИЕ ФОТО (для рангов лица; у задника — прямо в редакторе) -->
+<div id="cropModal" class="modal hidden" onclick="if(event.target===this)closeCrop()">
+  <div class="modal-card glass">
+    <button class="modal-close" type="button" onclick="closeCrop()">✕</button>
+    <h2 id="cropTitle">✏️ Расположение фото</h2>
+    <div id="cropBox" class="crop-box"></div>
+    <button class="btn-def" onclick="closeCrop()">Готово</button>
+  </div>
+</div>
+
+<!-- ПРОСМОТР КАРТЫ -->
+<div id="cardZoom" class="hidden" onclick="closeZoom()"></div>
+
+<!-- ЛИДЕРЫ -->
+<div id="leaderModal" class="modal hidden" onclick="if(event.target===this)closeLeaders()">
+  <div class="modal-card glass wide">
+    <button class="modal-close" type="button" onclick="closeLeaders()">✕</button>
+    <h2>🏆 Лидеры по фишкам</h2>
+    <div id="lbNote" class="skin-hint"></div>
+    <div id="lbList" class="lb-list"></div>
+  </div>
+</div>
+
+<!-- АДМИН-ПАНЕЛЬ -->
+{% if is_admin %}
+<div id="adminModal" class="modal hidden" onclick="if(event.target===this)closeAdmin()">
+  <div class="modal-card glass wide">
+    <button class="modal-close" type="button" onclick="closeAdmin()">✕</button>
+    <h2>🛠 Админ-панель покера</h2>
+    <div class="tabs">
+      <button class="tab active" data-atab="settings" onclick="setAdminTab('settings')">⚙️ Стол</button>
+      <button class="tab" data-atab="skins" onclick="setAdminTab('skins')">🎨 Скины</button>
+      <button class="tab" data-atab="chips" onclick="setAdminTab('chips')">🪙 Фишки</button>
+    </div>
+    <div id="admSettings">
+      <div id="admPending" class="adm-note"></div>
+      <div id="admForm" class="adm-form"></div>
+      <button class="btn-def" onclick="admSaveSettings()">Сохранить настройки</button>
+    </div>
+    <div id="admSkins" class="hidden">
+      <div class="act-row" style="margin-bottom:12px">
+        <button class="btn-def btn-sm" onclick="openEditor('admin', 'front')">➕ Скин лица</button>
+        <button class="btn-def btn-sm" onclick="openEditor('admin', 'back')">➕ Скин задника</button>
+      </div>
+      <div id="admSkinList"></div>
+    </div>
+    <div id="admChips" class="hidden">
+      <input id="admUserQ" class="adm-input adm-search" placeholder="🔎 Поиск по username, имени или ID" oninput="admSearchUsers()">
+      <div id="admUserNote" class="skin-hint"></div>
+      <div id="admUserList" class="user-list"></div>
+      <div id="admPicked" class="picked hidden"></div>
+      <label class="fld" style="margin-bottom:10px"><span>Сумма (минус — списать)</span><input id="admChipsAmount" type="number" value="1000"></label>
+      <div class="quick-amt">
+        <button class="btn-def btn-sm" onclick="$('admChipsAmount').value=500">+500</button>
+        <button class="btn-def btn-sm" onclick="$('admChipsAmount').value=1000">+1000</button>
+        <button class="btn-def btn-sm" onclick="$('admChipsAmount').value=5000">+5000</button>
+        <button class="btn-def btn-sm btn-fold" onclick="$('admChipsAmount').value=-1000">−1000</button>
+      </div>
+      <button id="admGiveBtn" class="btn-def" onclick="admGiveChips()" disabled>Выберите пользователя</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script>
+/* =====================================================================
+   КОНТРАКТ API (то, что потом нужно реализовать на сервере)
+   ---------------------------------------------------------------------
+   Клиент -> сервер (transport.emit):
+     'join_table'                       — подписаться на стол (зритель), в ответ придёт table_state
+     'join_game' / 'leave_game'         — сесть за стол / выйти (только авторизованные; ставки остаются в банке)
+     'set_ready' {ready}                — готовность до первой раздачи; дальше раздачи идут сами,
+                                          а присоединившиеся садятся со следующей раздачи
+     'player_action' {type, amount}     — type: 'fold' | 'check' | 'call' | 'raise'
+                                          amount — для raise: итоговая ставка игрока («рейз до»)
+   Сервер -> клиент (transport.on):
+     'table_state' {                    — полное состояние стола (персонализированное!)
+         status: 'waiting'|'betting'|'showdown', running, stage, hand_no, me: id|null (null = зритель), blinds:[sb,bb],
+         logged_in, max_players, bank_chips (баланс, когда не за столом), server_now, turn_time, next_hand_at,
+         pot, community:['As','Td',..], current_bet, min_raise_to,
+         to_act: id|null, deadline: epoch-секунды|null, winners:[{id,name,amount,hand_name}],
+         players:[{id,name,photo_url,stack,bet,folded,all_in,in_hand,ready,online,offline_until,last_action,is_dealer,
+                   cards: ['Ah','Kd'] | null}]   // чужие cards = null, пока не шоудаун
+     }
+     'hand_result' {hand_no, pot, winners:[{id,name,amount,hand_name}]}  — для истории
+     'alert' {message}                  — ошибка/уведомление
+   Дополнительно:
+     клиент -> сервер: 'claim_bonus' (забрать бонус)
+     скины и админка — HTTP: /poker/skins*, /poker/admin/* (см. flask_server/poker_skins.py);
+     в table_state: table_skin (лицо карт стола = скин дилера), players[].back_skin (задник игрока)
+     сервер -> клиент: 'bonus_result' {amount, message}; в table_state: bonus_next_at (epoch-сек), bonus_amount
+   Карты: ранг [2-9TJQKA] + масть [shdc]
+   ===================================================================== */
+
+function createSocketTransport() {
+    const socket = io('/poker');
+    socket.on('connect', () => socket.emit('join_table'));  // и при переподключении
+    return {
+        on: (event, cb) => socket.on(event, cb),
+        emit: (event, data) => socket.emit(event, data)
+    };
+}
+
+/* ---- оценка комбинаций (только для подсветки; итоги считает сервер) ---- */
+const RK = '23456789TJQKA', CATS = ['Старшая карта','Пара','Две пары','Сет','Стрит','Флеш','Фулл-хаус','Каре','Стрит-флеш'];
+const KB = 15 ** 5;
+function score5(c) {
+    const r = c.map(x => RK.indexOf(x[0]) + 2).sort((a, b) => b - a), fl = c.every(x => x[1] === c[0][1]), cnt = {};
+    r.forEach(v => cnt[v] = (cnt[v] || 0) + 1);
+    const g = Object.entries(cnt).map(([v, n]) => [n, +v]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+    const st = (r[0] - r[4] === 4 && g.length === 5) ? r[0] : (r.join() === '14,5,4,3,2' ? 5 : 0);
+    const cat = st && fl ? 8 : g[0][0] === 4 ? 7 : g[0][0] === 3 && g[1][0] === 2 ? 6 : fl ? 5 : st ? 4 : g[0][0] === 3 ? 3 : g[0][0] === 2 && g[1][0] === 2 ? 2 : g[0][0] === 2 ? 1 : 0;
+    const k = (cat === 4 || cat === 8) ? [st] : g.map(x => x[1]);
+    return cat * KB + k.reduce((a, v) => a * 15 + v, 0);
+}
+const combos = (a, k) => k ? a.flatMap((x, i) => combos(a.slice(i + 1), k - 1).map(c => [x, ...c])) : [[]];
+function bestHand(c) { let b = { score: -1, cards: [] }; combos(c, 5).forEach(h => { const sc = score5(h); if (sc > b.score) b = { score: sc, cards: h }; }); return b; }
+const bestScore = c => bestHand(c).score;
+const handName = s => { const c = catOf(s); return c === 8 && s % KB === 14 ? 'Роял-флеш' : CATS[c]; };
+const catKey = s => { const c = catOf(s); return c === 8 && s % KB === 14 ? 9 : c; };
+// карты, образующие саму комбинацию (без кикеров)
+function madeCards(b) {
+    const cat = catOf(b.score); if (cat === 0) return new Set();
+    if (cat === 4 || cat === 5 || cat === 6 || cat === 8) return new Set(b.cards);
+    const cnt = {}; b.cards.forEach(c => cnt[c[0]] = (cnt[c[0]] || 0) + 1);
+    return new Set(b.cards.filter(c => cnt[c[0]] >= 2));
+}
+const catOf = s => Math.floor(s / KB);
+
+/* =====================================================================
+   КЛИЕНТ
+   ===================================================================== */
+const transport = createSocketTransport();
+let S = null, timerInterval = null, prevBoardLen = 0, prevBoardHand = null, revealAt = [], prevHandKey = '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+transport.on('table_state', s => { preloadSkins(s); render(s); });
+const preloaded = new Set();
+function preloadSkins(s) {
+    const urls = [];
+    const add = d => { if (!d) return; if (d.image) urls.push(d.image); Object.values(d.images || {}).forEach(u => urls.push(u)); };
+    add(s.table_skin); s.players.forEach(p => { add(p.back_skin); add(p.front_skin); });
+    urls.forEach(u => { if (!preloaded.has(u)) { preloaded.add(u); const i = new Image(); i.decoding = 'async'; i.src = u; } });
+}
+transport.on('hand_result', addHistory);
+transport.on('alert', d => toast(d.message));
+transport.on('bonus_result', d => toast(d.message || ('+' + d.amount)));
+
+/* ---- отправка действий ---- */
+function joinGame() { transport.emit('join_game'); }
+function leaveGame() { transport.emit('leave_game'); }
+function toggleReady() { const m = me(); if (m) transport.emit('set_ready', { ready: !m.ready }); }
+let clockSkew = 0;  // сервер - клиент, сек
+const nowS = () => Date.now() / 1000 + clockSkew;
+function sendAction(type, amount) {
+    ['btnFold', 'btnCall', 'btnRaise', 'raiseRange', 'raiseNum'].forEach(id => $(id).disabled = true);
+    $('statusLine').innerText = '⏳';
+    transport.emit('player_action', { type, amount });
+}
+function sendCallOrCheck() { sendAction(toCall() > 0 ? 'call' : 'check'); }
+function sendRaise() { sendAction('raise', +$('raiseNum').value); }
+const me = () => S && S.me ? S.players.find(p => p.id === S.me) : undefined;
+const toCall = () => Math.min(S.current_bet - me().bet, me().stack);
+
+/* ---- рейз ---- */
+function syncRaise(v) {
+    const m = me(), max = m.stack + m.bet; v = Math.max(+v || 0, 0);
+    v = Math.min(v, max); $('raiseRange').value = v; $('raiseNum').value = v;
+    $('btnRaise').innerText = v >= max ? 'Олл-ин ' + v : (S.current_bet ? 'Рейз до ' : 'Ставка ') + v;
+}
+function quickRaise(k) {
+    const m = me(), max = m.stack + m.bet;
+    syncRaise(k === 'all' ? max : Math.max(S.min_raise_to, Math.round(S.current_bet + (S.pot + toCall()) * k)));
+}
+
+/* ---- отрисовка ---- */
+const SUIT = { s: '♠', h: '♥', d: '♦', c: '♣' };
+// расстановка мастей на картах 2–10 (x: 0..1 по ширине, y: 0..1 по высоте)
+const PIPS = {
+    '2': [[.5, 0], [.5, 1]], '3': [[.5, 0], [.5, .5], [.5, 1]], '4': [[0, 0], [1, 0], [0, 1], [1, 1]],
+    '5': [[0, 0], [1, 0], [.5, .5], [0, 1], [1, 1]], '6': [[0, 0], [1, 0], [0, .5], [1, .5], [0, 1], [1, 1]],
+    '7': [[0, 0], [1, 0], [.5, .25], [0, .5], [1, .5], [0, 1], [1, 1]],
+    '8': [[0, 0], [1, 0], [.5, .25], [0, .5], [1, .5], [.5, .75], [0, 1], [1, 1]],
+    '9': [[0, 0], [1, 0], [0, 1 / 3], [1, 1 / 3], [.5, .5], [0, 2 / 3], [1, 2 / 3], [0, 1], [1, 1]],
+    'T': [[0, 0], [1, 0], [.5, 1 / 6], [0, 1 / 3], [1, 1 / 3], [0, 2 / 3], [1, 2 / 3], [.5, 5 / 6], [0, 1], [1, 1]]
+};
+let HL = { set: new Set(), dim: false };
+const STD_SKINS = ['classic', 'four', 'neon', 'gold'];
+const isStd = sk => STD_SKINS.includes(sk && sk.key);
+// свой скин лица: фон и цвета мастей через CSS-переменные карты
+const skinVars = sk => { const c = sk.colors || {}; return `--pc-bg:${sk.bg || '#fff'};--pc-border:rgba(255,255,255,.28);--pc-s:${c.s};--pc-h:${c.h};--pc-d:${c.d};--pc-c:${c.c};`; };
+// sk — описание скина {key, image|images, colors, bg}; по умолчанию — мои настройки
+function cardHTML(c, cls = '', d = 0, sk = null) {
+    if (!c) {
+        sk = sk || MY.back;
+        return sk.image ? `<div class="pc back photo ${cls}" style="background-image:url('${sk.image}')"></div>`
+            : sk.special === 'gallery' ? `<div class="pc back gal ${cls}"></div>`
+            : `<div class="pc back ${cls}" data-cards="${isStd(sk) ? sk.key : 'classic'}"></div>`;
+    }
+    sk = sk || MY.front;
+    const r = c[0], su = SUIT[c[1]], rk = r === 'T' ? '10' : r;
+    const img = !isStd(sk) && sk.images && sk.images[r];
+    const corner = pos => `<div class="cn ${pos}${rk === '10' ? ' t10' : ''}"><b>${rk}</b><i>${su}</i></div>`;
+    const center = img ? '' : r === 'A' ? `<div class="ace">${su}</div>`
+        : 'JQK'.includes(r) ? `<div class="face">${r}<i class="fs t">${su}</i><i class="fs b">${su}</i></div>`
+        : `<div class="pips">${PIPS[r].map(([x, y]) => `<i${y > .5 ? ' class="fl"' : ''} style="left:${36 + x * 28}%;top:${17 + y * 66}%">${su}</i>`).join('')}</div>`;
+    const look = isStd(sk) ? `data-cards="${sk.key}" style="--d:${d}s"`
+        : `style="--d:${d}s;${skinVars(sk)}${img ? `background-image:url('${img}')` : ''}"`;
+    return `<div class="pc su-${c[1]}${img ? ' photo' : ''} ${cls}" data-c="${c}" ${look}>${corner('tl')}${center}${corner('br')}</div>`;
+}
+// карта в игре: с учётом подсветки комбинации
+// лицо карт на столе — по скину дилера раздачи
+const tableSkin = () => (S && S.table_skin) || MY.front;
+// sk — чьё лицо: по умолчанию стол (дилер); свои карты и карты соперников — их собственное
+const gc = (c, cls = '', d = 0, sk = null) => cardHTML(c, cls + (HL.set.has(c) ? ' hl' : (HL.dim ? ' dim' : '')), d, sk || tableSkin());
+
+// название комбинации по открытым картам (до флопа — только пара или старшая карта)
+function comboName(cards, board) {
+    const all = [...cards, ...board];
+    return all.length >= 5 ? handName(bestScore(all)) : cards[0][0] === cards[1][0] ? 'Пара' : 'Старшая карта';
+}
+const shownSeen = new Set();   // чьи карты уже открывались в этой раздаче — переворот один раз
+let dealFx = false;            // эта отрисовка — начало новой раздачи (перемешивание и раздача)
+const SHUFFLE_T = 1.0;         // сек на перемешивание, потом летят карты
+function render(s) {
+    const prev = S;
+    dealFx = prevBoardHand !== null && s.hand_no !== prevBoardHand && s.status === 'betting';
+    S = s; const seated = !!me(), m = me() || { cards: null, folded: true, stack: 0, bet: 0 }, myTurn = seated && s.status === 'betting' && s.to_act === s.me;
+    if (s.server_now) clockSkew = s.server_now - Date.now() / 1000;
+    // подсветка комбинаций: в игре — моя, на шоудауне — у победителей
+    HL = { set: new Set(), dim: false };
+    if (s.status === 'showdown' && s.players.filter(p => p.in_hand && !p.folded).length > 1) {
+        (s.winners || []).map(w => s.players.find(p => p.id === w.id)).filter(p => p && p.cards && p.cards.length && s.community.length >= 3)
+            .forEach(p => madeCards(bestHand([...p.cards, ...s.community])).forEach(c => HL.set.add(c)));
+        HL.dim = HL.set.size > 0;
+    } else if (s.status === 'betting' && m.cards && m.cards.length && !m.folded && s.community.length >= 3) {
+        madeCards(bestHand([...m.cards, ...s.community])).forEach(c => HL.set.add(c));
+    }
+    $('handNo').innerText = s.hand_no; $('blinds').innerText = s.blinds.join('/'); $('playersCount').innerText = s.players.length + '/' + s.max_players;
+    animatePot(s.pot);
+    $('stage').innerText = { waiting: 'Ожидание', preflop: 'Префлоп', flop: 'Флоп', turn: 'Тёрн', river: 'Ривер' }[s.stage] || (s.status === 'showdown' ? 'Шоудаун' : 'Ожидание');
+    if (s.status === 'showdown') $('stage').innerText = 'Шоудаун';
+
+    renderSeats(s, prev);
+
+    // борд: с начала раздачи 5 карт лежат рубашкой вверх (рубашка и лицо — дилера) и переворачиваются по мере открытия
+    const handOn = s.status !== 'waiting' && s.players.some(p => p.in_hand);
+    const newHand = s.hand_no !== prevBoardHand, firstRender = prevBoardHand === null;
+    if (newHand) { prevBoardLen = 0; revealAt = []; }
+    const now = performance.now(), deckBack = (s.players.find(p => p.is_dealer) || {}).back_skin;
+    if (!firstRender) for (let i = prevBoardLen; i < s.community.length; i++) { revealAt[i] = now + (i - prevBoardLen) * 180; playFlick((i - prevBoardLen) * .18 + .3); }
+    if (dealFx && handOn) playShuffle(deckBack, s.players.filter(p => p.in_hand).length);
+    $('board').innerHTML = !handOn ? '<div class="pc empty"></div>'.repeat(5) : Array.from({ length: 5 }, (_, i) => {
+        const c = s.community[i], at = revealAt[i], flipping = c && at && now < at + 1000;   // перерисовка не обрывает переворот
+        const inner = !c ? cardHTML(null, '', 0, deckBack) : !flipping ? gc(c)
+            : `<div class="flip-inner"><div class="flip-face flip-back">${cardHTML(null, '', 0, deckBack)}</div><div class="flip-face flip-front">${gc(c)}</div></div>`;
+        return `<div class="bslot${flipping ? ' flipping' : ''}${!c && newHand && !firstRender ? ' dealt' : ''}" style="--dd:${i * .08 + (dealFx ? SHUFFLE_T : 0)}s;--fd:${flipping ? (at - now) / 1000 : 0}s">${inner}</div>`;
+    }).join('');
+    prevBoardLen = s.community.length; prevBoardHand = s.hand_no;
+
+    // моя рука
+    const key = s.hand_no + (m.cards || []).join('');
+    $('myHand').innerHTML = (m.cards || []).map((c, i) => gc(c, 'big ' + (key !== prevHandKey ? 'deal' : ''), i * .15 + (dealFx ? SHUFFLE_T + .45 : 0), m.front_skin || MY.front)).join('');
+    prevHandKey = key;
+    let curCat = -1, myScore = null;
+    if (m.cards && m.cards.length && s.community.length >= 3 && s.status !== 'waiting' && !m.folded) { myScore = bestScore([...m.cards, ...s.community]); curCat = catKey(myScore); }
+    $('myName').innerText = myScore === null ? '' : handName(myScore);
+    document.querySelectorAll('.combo-card').forEach(el => el.classList.toggle('current', +el.dataset.cat === curCat));
+
+    // экраны
+    const inHand = seated && m.in_hand;
+    const canReady = seated && (!s.running || s.status === 'showdown');
+    $('screenLobby').classList.toggle('hidden', seated && !canReady);
+    $('btnJoin').classList.toggle('hidden', !s.logged_in || seated || s.players.length >= s.max_players);
+    $('btnReady').classList.toggle('hidden', !canReady);
+    $('btnReady').classList.toggle('is-ready', seated && !!m.ready);
+    $('btnReady').innerText = s.status === 'showdown'
+        ? (m.ready ? '⏳ Ждём остальных' : '✅ Готов')
+        : (m.ready ? '❌ Я не готов' : '✅ Готов');
+    $('btnStand').classList.toggle('hidden', !seated);
+    $('btnBonus').classList.toggle('hidden', !s.logged_in);
+    $('bankChips').classList.toggle('hidden', !s.logged_in || seated || s.bank_chips == null);
+    $('bankChips').innerText = '🪙 ' + (s.bank_chips ?? 0);
+    const note = !s.logged_in ? '👀 <a href="/home">Войдите</a>, чтобы играть'
+        : !seated ? (s.players.length >= s.max_players ? '👀 Стол заполнен' : '')
+        : s.running && !inHand ? '⏳ Со следующей раздачи' : '';
+    $('watchNote').classList.toggle('hidden', !note);
+    $('watchNote').innerHTML = note;
+    $('screenResults').classList.toggle('hidden', s.status !== 'showdown');
+    $('screenActions').classList.toggle('hidden', s.status !== 'betting' || !inHand || !m.cards);
+    const readyN = s.players.filter(p => p.ready).length;
+    $('statusLine').innerText = s.status === 'betting' ? (myTurn ? '🎯 Ваш ход' : s.to_act ? 'Ходит: ' + (s.players.find(p => p.id === s.to_act)?.name || '…') : '🂠 Открываем карты…')
+        : !s.running ? (s.players.length < 2 ? 'Нужно минимум 2 игрока' : `Готовы ${readyN}/${s.players.length}`)
+        : s.status === 'showdown' ? `Готовы ${readyN}/${s.players.length}` : '';
+
+    if (s.status === 'showdown') {
+        const byId = Object.fromEntries(s.players.map(p => [p.id, p])), wIds = (s.winners || []).map(w => w.id);
+        const winRows = (s.winners || []).map((w, i) => {
+            const p = byId[w.id], showed = p && p.cards && (p.id !== s.me || p.shown) && w.hand_name === 'Все сфолдили';
+            return `<div class="result-item" style="animation-delay:${i * .08}s">
+            <div><div style="font-weight:600">🏆 ${esc(w.name)}</div><div class="r-hand">${esc(w.hand_name)}${showed ? ' · показал: ' + comboName(p.cards, s.community) : ''}</div></div><span>+${w.amount}</span></div>`;
+        });
+        const shownRows = s.players.filter(p => p.shown && p.cards && !wIds.includes(p.id)).map((p, i) => `<div class="result-item shown" style="animation-delay:${(winRows.length + i) * .08}s">
+            <div><div style="font-weight:600">👁 ${esc(p.name)}</div><div class="r-hand">показал карты</div></div><span>${comboName(p.cards, s.community)}</span></div>`);
+        $('results').innerHTML = [...winRows, ...shownRows].join('');
+        if (!prev || prev.status !== 'showdown' || prev.hand_no !== s.hand_no) {
+            const left = Math.max(0, (s.next_hand_at || 0) - nowS());
+            $('nextHand').innerHTML = s.next_hand_at ? `<span>Новая раздача через <b id="nextHandLeft">${Math.ceil(left)}</b> с</span>
+                <div class="next-bar"><i style="animation-duration:${left}s"></i></div>` : '';
+        }
+    }
+    $('felt').classList.toggle('hot', s.status === 'showdown');
+    $('btnShow').classList.toggle('hidden', !(s.status === 'showdown' && seated && m.in_hand && m.cards && !m.shown));
+    renderBalance();
+    if (s.status === 'betting' && inHand && m.cards) {
+        const c = toCall(), max = m.stack + m.bet, minTo = Math.min(s.min_raise_to, max);
+        ['btnFold', 'btnCall', 'btnRaise', 'raiseRange', 'raiseNum'].forEach(id => $(id).disabled = !myTurn);
+        $('btnCall').innerText = c > 0 ? (c >= m.stack ? 'Колл олл-ин ' + c : 'Колл ' + c) : 'Чек';
+        $('raiseRange').min = minTo; $('raiseRange').max = max; $('raiseNum').min = minTo; $('raiseNum').max = max;
+        $('raiseRange').step = $('raiseNum').step = 10;
+        if (myTurn) syncRaise(Math.max(+$('raiseNum').value || 0, minTo)); else $('btnRaise').innerText = 'Рейз';
+    }
+    s.deadline && s.status === 'betting' ? startTimer(s.deadline) : s.status === 'showdown' && s.next_hand_at ? startTimer(s.next_hand_at) : stopTimer();
+    updateBonusBtn();
+}
+
+/* ---- игроки за столом: позиции считаются от количества игроков ---- */
+const slotEls = new Map(), chipEls = new Map();
+const tableEl = () => $('seats');
+// радиусы эллипса мест в % — из CSS (--rx/--ry), на телефоне стол выше и места дальше от борда
+function seatPos(i, n) {
+    const cs = getComputedStyle(tableEl().parentElement), rx = parseFloat(cs.getPropertyValue('--rx')) || 44, ry = parseFloat(cs.getPropertyValue('--ry')) || 41;
+    const ang = (90 + i * 360 / n) * Math.PI / 180;
+    return { x: 50 + rx * Math.cos(ang), y: 50 + ry * Math.sin(ang) };
+}
+function seatInner(s, p, idx = 0) {
+    const wIds = (s.winners || []).map(w => w.id);
+    const cls = ['seat', p.id === s.me && 'me', p.id === s.to_act && 'active', p.folded && 'folded',
+        s.status === 'showdown' && wIds.includes(p.id) && 'winner', s.running && !p.in_hand && 'waiting-next', !p.online && 'offline'].filter(Boolean).join(' ');
+    const seenKey = s.hand_no + ':' + p.id, fresh = p.cards && p.id !== s.me && !shownSeen.has(seenKey);
+    if (fresh) { shownSeen.add(seenKey); if (S && S.hand_no === s.hand_no && prevBoardHand !== null) playFlick(.05); }
+    const reveal = fresh && prevBoardHand !== null ? ' reveal' : '';
+    const backDeal = dealFx ? ' deal' : '', backD = dealFx ? SHUFFLE_T + idx * .06 : 0;
+    // открытые карты — в скине владельца, крупнее мини-рубашек и без затемнения (подсветка комбинации победителя остаётся)
+    const minis = p.id === s.me ? '' : (p.cards ? p.cards.map((c, k) => cardHTML(c, 'shown' + reveal + (HL.set.has(c) ? ' hl' : ''), k * .14, p.front_skin)).join('')
+        : (p.in_hand && !p.folded ? cardHTML(null, 'mini' + backDeal, backD, p.back_skin) + cardHTML(null, 'mini' + backDeal, backD + .03, p.back_skin) : ''));
+    const showCombo = s.status === 'showdown' && p.in_hand && p.cards && (p.id !== s.me || p.shown);
+    const combo = showCombo ? `<div class="s-combo">${wIds.includes(p.id) ? '🏆 ' : ''}${comboName(p.cards, s.community)}</div>` : '';
+    let ring = '';
+    if (p.id === s.to_act && s.deadline) {
+        const elapsed = s.turn_time - Math.max(0, s.deadline - nowS());
+        ring = `<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" pathLength="100" style="animation-duration:${s.turn_time}s;animation-delay:-${elapsed}s"/></svg>`;
+    }
+    const tag = combo && p.online ? combo : !p.online ? `<span class="tag off">🔌 <span data-until="${p.offline_until || 0}">${Math.max(0, Math.ceil((p.offline_until || 0) - nowS()))}</span>с</span>`
+        : (!s.running || s.status === 'showdown') && p.ready ? '<span class="tag ok">✓ Готов</span>'
+        : !s.running ? '<span class="tag">Не готов</span>'
+        : !p.in_hand ? '<span class="tag">⏳ След. раздача</span>'
+        : `<div class="s-last">${esc(p.all_in && !p.folded ? 'Олл-ин' : p.last_action)}</div>`;
+    return `<div class="${cls}">
+        ${p.is_dealer ? '<div class="dealer">D</div>' : ''}
+        <div class="av-wrap">${ring}<div class="av">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="" decoding="async">` : esc(p.name[0] || '?')}</div></div>
+        <div class="s-name">${esc(p.name)}</div>
+        <div class="s-stack">${p.stack}</div>
+        ${minis ? `<div class="mini-cards">${minis}</div>` : ''}
+        ${tag}</div>`;
+}
+function renderSeats(s, prev) {
+    const n = s.players.length, mi = Math.max(0, s.players.findIndex(p => p.id === s.me)), pos = {};
+    const ids = new Set(s.players.map(p => p.id));
+    s.players.forEach((p, i) => {
+        const { x, y } = seatPos((i - mi + n) % n, n); pos[p.id] = { x, y };   // я — всегда внизу
+        let el = slotEls.get(p.id);
+        if (!el) { el = document.createElement('div'); el.className = 'seat-slot'; tableEl().appendChild(el); slotEls.set(p.id, el); }
+        el.style.left = x + '%'; el.style.top = y + '%';
+        const old = el.querySelector('.win-float');
+        el.innerHTML = seatInner(s, p, i);
+        if (old) el.appendChild(old);
+        // ставка: фишка между игроком и центром
+        let chip = chipEls.get(p.id);
+        if (p.bet) {
+            if (!chip) { chip = document.createElement('div'); chip.className = 'bet-chip'; tableEl().appendChild(chip); chipEls.set(p.id, chip); }
+            const c = chipPos(x, y, el.firstElementChild); chip.style.left = c.x + '%'; chip.style.top = c.y + '%';
+            chip.innerText = '🪙 ' + p.bet;
+        } else if (chip) collectChip(p.id);
+    });
+    // ушедшие игроки
+    for (const [id, el] of slotEls) if (!ids.has(id)) {
+        slotEls.delete(id); el.classList.add('leaving'); setTimeout(() => el.remove(), 420);
+    }
+    for (const id of [...chipEls.keys()]) if (!ids.has(id)) collectChip(id);
+    // выигрыш: фишки летят из банка к победителям
+    if (s.status === 'showdown' && (!prev || prev.status !== 'showdown' || prev.hand_no !== s.hand_no) && prev) {
+        (s.winners || []).forEach((w, wi) => {
+            const to = pos[w.id]; if (!to) return;
+            for (let k = 0; k < 5; k++) setTimeout(() => flyChip(50, 50, to.x, to.y), wi * 250 + k * 90);
+            setTimeout(() => {
+                const el = slotEls.get(w.id); if (!el) return;
+                const f = document.createElement('div'); f.className = 'win-float'; f.innerText = '+' + w.amount;
+                el.appendChild(f); setTimeout(() => f.remove(), 1900);
+            }, wi * 250 + 500);
+        });
+    }
+}
+// фишка ставки — сразу за краем места в сторону центра (по реальному размеру места), чтобы не ложиться на борд
+function chipPos(x, y, seat) {
+    const wrap = tableEl().parentElement, W = wrap.clientWidth, H = wrap.clientHeight;
+    let dx = (50 - x) * W / 100, dy = (50 - y) * H / 100;
+    const dist = Math.hypot(dx, dy) || 1; dx /= dist; dy /= dist;
+    const a = (seat ? seat.offsetWidth : 90) / 2 + 24, b = (seat ? seat.offsetHeight : 110) / 2 + 13;
+    const L = Math.min(1 / Math.hypot(dx / a, dy / b), dist * .6);   // радиус «эллипса места» по направлению
+    return { x: x + dx * L * 100 / W, y: y + dy * L * 100 / H };
+}
+// ставки уезжают в банк
+function collectChip(id) {
+    const chip = chipEls.get(id); if (!chip) return;
+    chipEls.delete(id); chip.classList.add('collect'); setTimeout(() => chip.remove(), 520);
+}
+function flyChip(x1, y1, x2, y2) {
+    const c = document.createElement('div'); c.className = 'fly-chip';
+    c.style.left = x1 + '%'; c.style.top = y1 + '%'; tableEl().appendChild(c);
+    c.getBoundingClientRect();  // зафиксировать старт перед переходом
+    c.style.left = x2 + (Math.random() - .5) * 4 + '%'; c.style.top = y2 + (Math.random() - .5) * 4 + '%'; c.style.opacity = 0;
+    setTimeout(() => c.remove(), 950);
+}
+// банк: плавный счётчик
+let potShown = 0, potRaf = null;
+function animatePot(to) {
+    const el = $('pot'), from = potShown;
+    if (to === from) return;
+    cancelAnimationFrame(potRaf); potShown = to;
+    if (to > from) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    const t0 = performance.now(), dur = 500;
+    const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 3; el.innerText = Math.round(from + (to - from) * e); if (k < 1) potRaf = requestAnimationFrame(step); };
+    potRaf = requestAnimationFrame(step);
+}
+
+/* ---- таймер хода ---- */
+function startTimer(end) {
+    stopTimer();
+    const tick = () => {
+        const left = Math.max(0, Math.ceil(end - nowS()));
+        if ($('nextHandLeft')) $('nextHandLeft').innerText = left;
+        $('timer').innerText = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+        $('timerBadge').classList.toggle('warning-time', left <= 10);
+        if (left <= 0) stopTimer();
+    };
+    tick(); timerInterval = setInterval(tick, 1000);
+}
+function stopTimer() {
+    clearInterval(timerInterval); timerInterval = null;
+    $('timer').innerText = '00:00'; $('timerBadge').classList.remove('warning-time');
+}
+
+/* ---- история ---- */
+// история — только в этом браузере (localStorage), последние HISTORY_MAX раздач
+const HISTORY_MAX = 5, HISTORY_KEY = 'pk_history';
+let handHistory = [];
+try { handHistory = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]').slice(0, HISTORY_MAX); } catch (e) { handHistory = []; }
+function addHistory(r) {
+    const key = r.table_id + ':' + r.hand_no;   // номера раздач начинаются заново после перезапуска сервера
+    if (handHistory.some(h => h.key === key)) return;
+    handHistory.unshift({ key, hand_no: r.hand_no, pot: r.pot, winners: r.winners, at: r.at || Math.floor(Date.now() / 1000) });
+    handHistory = handHistory.slice(0, HISTORY_MAX);
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(handHistory)); } catch (e) {}
+    renderHistory();
+}
+function renderHistory() {
+    const time = t => new Date(t * 1000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    $('historyList').innerHTML = handHistory.length ? handHistory.map(r => `<div class="history-card">
+        <div class="h-round">Раздача #${r.hand_no} · банк ${r.pot} · ${time(r.at)}</div>` +
+        r.winners.map(w => `<div class="h-win">🏆 ${esc(w.name)} +${w.amount}</div><div class="h-hand">${esc(w.hand_name)}</div>`).join('') + '</div>').join('')
+        : '<div style="color:var(--text-muted);font-size:.85rem;text-align:center;padding:10px 0">История пока пуста</div>';
+    const c = $('historyCount'); c.innerText = handHistory.length; c.classList.toggle('has-items', handHistory.length > 0);
+}
+renderHistory();
+// панели истории/комбинаций: одна открыта за раз, закрываются кликом мимо
+function togglePanel(id) {
+    const el = $(id), open = el.classList.contains('hidden');
+    document.querySelectorAll('.panel-pop').forEach(x => x.classList.add('hidden'));
+    el.classList.toggle('hidden', !open);
+}
+document.addEventListener('click', e => {
+    if (e.target.closest('.panel-pop, #btnHistory, #btnCombos, #cardZoom')) return;
+    document.querySelectorAll('.panel-pop').forEach(x => x.classList.add('hidden'));
+});
+
+/* ---- уведомления ---- */
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+
+/* ---- бонус раз в 12 часов (время и сумму отдаёт сервер в table_state) ---- */
+function claimBonus() { transport.emit('claim_bonus'); }
+function updateBonusBtn() {
+    const b = $('btnBonus'); if (!S) return;
+    const left = Math.ceil((S.bonus_next_at || 0) - nowS());
+    document.querySelectorAll('[data-until]').forEach(el => el.innerText = Math.max(0, Math.ceil(+el.dataset.until - nowS())));
+    if (left > 0) {
+        const f = n => String(n).padStart(2, '0');
+        // больше часа — ч:мм, иначе мм:сс
+        b.disabled = true; b.innerText = '⏳ ' + (left >= 3600 ? `${Math.floor(left / 3600)}:${f(Math.floor(left % 3600 / 60))}` : `${f(Math.floor(left / 60))}:${f(left % 60)}`);
+    } else { b.disabled = false; b.innerText = '💰 +' + (S.bonus_amount || ''); }
+}
+setInterval(updateBonusBtn, 1000);
+
+/* ---- мои скины (для превью, справочника и пока нет раздачи) ---- */
+const SERVER_SKINS = {{ skins | tojson }};   // {front, back} из БД, если авторизован
+const LOGGED_IN = {{ (user is not none) | tojson }};
+let MY = SERVER_SKINS || { front: { key: 'classic' }, back: { key: 'classic' } };
+if (!SERVER_SKINS) try {   // гость — только стандартные, в localStorage
+    const f = localStorage.getItem('pk_front'), b = localStorage.getItem('pk_back');
+    if (STD_SKINS.includes(f)) MY.front = { key: f };
+    if (STD_SKINS.includes(b)) MY.back = { key: b };
+} catch (e) {}
+
+/* ---- справочник комбинаций ---- */
+const COMBOS = [
+    { cat: 9, name: 'Роял-флеш', ex: ['As', 'Ks', 'Qs', 'Js', 'Ts'], d: 'Стрит-флеш от десятки до туза' },
+    { cat: 8, name: 'Стрит-флеш', ex: ['9h', '8h', '7h', '6h', '5h'], d: 'Пять по порядку одной масти' },
+    { cat: 7, name: 'Каре', ex: ['Qs', 'Qh', 'Qd', 'Qc', '4s'], d: 'Четыре карты одного ранга' },
+    { cat: 6, name: 'Фулл-хаус', ex: ['Ks', 'Kh', 'Kd', '7c', '7s'], d: 'Сет и пара' },
+    { cat: 5, name: 'Флеш', ex: ['Ad', 'Jd', '8d', '5d', '2d'], d: 'Пять карт одной масти' },
+    { cat: 4, name: 'Стрит', ex: ['9s', '8h', '7d', '6c', '5s'], d: 'Пять по порядку, масти разные' },
+    { cat: 3, name: 'Сет', ex: ['8s', '8h', '8d', 'Kc', '3s'], d: 'Три карты одного ранга' },
+    { cat: 2, name: 'Две пары', ex: ['Js', 'Jh', '4d', '4c', 'As'], d: 'Две разные пары' },
+    { cat: 1, name: 'Пара', ex: ['As', 'Ah', 'Kd', '8c', '3s'], d: 'Две карты одного ранга' },
+    { cat: 0, name: 'Старшая карта', ex: ['As', 'Jh', '8d', '5c', '2s'], d: 'Комбинации нет — решает старшая карта' }
+];
+function renderCombos() {
+    $('comboList').innerHTML = COMBOS.map((c, i) => `<div class="history-card combo-card" data-cat="${c.cat}">
+        <div class="c-head">${i + 1}. ${c.name}<span>${i === 0 ? 'сильнейшая' : i === 9 ? 'слабейшая' : ''}</span></div>
+        <div class="c-cards">${c.ex.map(x => cardHTML(x, 'sm')).join('')}</div>
+        <div class="h-hand">${c.d}</div></div>`).join('');
+}
+renderCombos();
+
+/* ---- HTTP API ---- */
+async function api(url, { json, body, method } = {}) {
+    const headers = { 'X-Requested-With': 'poker' };
+    if (json) headers['Content-Type'] = 'application/json';
+    const r = await fetch(url, { method: method || (json || body ? 'POST' : 'GET'), headers, body: json ? JSON.stringify(json) : body });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Ошибка ' + r.status);
+    return d;
+}
+
+/* ---- настройки: скины лица и задника ---- */
+const PREV_FRONT = ['As', 'Kh', 'Qd', 'Jc'];
+let SK = null, skinTab = 'front';
+const prevHTML = (kind, desc) => kind === 'front' ? PREV_FRONT.map(c => cardHTML(c, 'prev', 0, desc)).join('')
+    : cardHTML(null, 'prev', 0, desc) + cardHTML(null, 'prev', 0, desc);
+async function loadSkins() {
+    try {
+        SK = await api('/poker/skins');
+        if (SK.logged_in) {   // мои выбранные скины — из каталога
+            const find = (kind, key) => STD_SKINS.includes(key) ? { key } : (SK.skins.find(x => x.key === key) || {}).desc || { key: 'classic' };
+            MY = { front: find('front', SK.selected.front), back: find('back', SK.selected.back) };
+        }
+    } catch (e) { toast(e.message); }
+    renderSkinGrid(); renderCombos(); renderBalance(); if (S) render(S);
+}
+function setSkinTab(t) {
+    skinTab = t;
+    document.querySelectorAll('#settingsModal .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    renderSkinGrid();
+}
+function renderSkinGrid() {
+    const kind = skinTab, sel = MY[kind].key;
+    $('skinHint').innerText = kind === 'front'
+        ? 'На столе — лицо карт дилера, в руке — ваше.'
+        : 'Ваш задник видят все.';
+    const std = STD_SKINS.map((key, i) => ({ key, name: ['Классика', '4 цвета', 'Неон', 'Золото'][i], owned: true, desc: { key } }));
+    // чужие личные задники (их видит только админ в каталоге) в выборе не показываем
+    const items = [...std, ...((SK && SK.skins) || []).filter(x => x.kind === kind && (!x.private || x.owned))];
+    $('styleGrid').innerHTML = items.map((x, i) => {
+        const label = x.key === sel ? '✓ Выбран' : x.private ? 'Ваш' : x.owned ? (x.price ? 'Куплен' : 'Бесплатно') : '🪙 ' + x.price;
+        return `<button type="button" class="style-opt ${x.key === sel ? 'active' : ''} ${x.owned ? '' : 'locked'}" style="animation-delay:${i * .03}s" onclick="pickSkin('${kind}', '${x.key}')">
+            ${x.is_active === false ? '<span class="off">скрыт</span>' : ''}
+            <div class="prev-cards">${prevHTML(kind, x.desc)}</div><span>${esc(x.name)}</span>
+            <small class="${x.owned && x.key !== sel ? 'owned' : ''}">${label}</small></button>`;
+    }).join('');
+    const acts = [];
+    if (kind === 'back' && SK && SK.logged_in) acts.push(`<button class="btn-def" onclick="openEditor('user', 'back')">${myOwnBack()
+        ? '🔄 Заменить свой задник' : '📤 Загрузить свой задник'} · 🪙 ${SK.custom_back_price}</button>`);
+    if (SK && SK.is_admin) acts.push(`<button class="btn-def btn-admin" onclick="openEditor('admin', '${kind}')">➕ Добавить скин ${kind === 'front' ? 'лица' : 'задника'}</button>`);
+    if (!LOGGED_IN) acts.push('<div class="skin-hint">Войдите, чтобы покупать скины</div>');
+    $('skinActions').innerHTML = acts.join('');
+}
+async function pickSkin(kind, key) {
+    if (!LOGGED_IN) {
+        if (!STD_SKINS.includes(key)) return;
+        MY[kind] = { key }; try { localStorage.setItem(kind === 'front' ? 'pk_front' : 'pk_back', key); } catch (e) {}
+        renderSkinGrid(); renderCombos(); if (S) render(S); return;
+    }
+    const item = STD_SKINS.includes(key) ? { owned: true } : SK.skins.find(x => x.key === key);
+    try {
+        if (item.owned) await api('/poker/skins/select', { json: { kind, key } });
+        else {
+            if (!confirm(`Купить «${item.name}» за ${item.price} фишек?`)) return;
+            await api('/poker/skins/buy', { json: { skin_id: item.id } });
+            toast('🎉 Скин куплен');
+        }
+        await loadSkins();
+    } catch (e) { toast(e.message); }
+}
+function openSettings() { renderSkinGrid(); renderBalance(); $('settingsModal').classList.remove('hidden'); loadSkins(); }
+function closeSettings() { $('settingsModal').classList.add('hidden'); }
+
+// свой (загруженный) задник игрока — он у каждого один
+const myOwnBack = () => SK && (SK.skins || []).find(x => x.kind === 'back' && x.private && x.owned);  // чужие личные (их видит админ) — owned: false
+
+/* ---- редактор скина ----
+   Фото — из файла или из галереи по ID. Расположение в карте: перетаскивание + масштаб.
+   Обрезка делается в браузере (canvas), на сервер уходит готовая картинка 5:7. */
+const ED_RANKS = 'AKQJT98765432';
+const rankName = r => r === 'T' ? '10' : r;
+let ED = null;
+// skin — для редактирования админом (строка каталога): поля и картинки подставляются
+function openEditor(mode, kind, skin = null) {
+    ED = { mode, kind, slots: {}, active: 'A', editId: skin ? skin.id : null };
+    const replacing = mode === 'user' && !!myOwnBack();
+    $('edTitle').innerText = skin ? `✏️ ${esc(skin.name)}` : mode === 'user' ? (replacing ? '🔄 Замена своего задника' : '📤 Свой задник') : kind === 'front' ? '➕ Новый скин лица' : '➕ Новый скин задника';
+    $('edName').value = skin ? skin.name : ''; $('edPrice').value = skin ? skin.price : 0;
+    $('edPriceBox').classList.toggle('hidden', mode === 'user' || !!(skin && skin.private));
+    if (skin && kind === 'front') {
+        $('edBg').value = skin.desc.bg || '#ffffff';
+        'shdc'.split('').forEach(su => { if (skin.desc.colors && skin.desc.colors[su]) $('edColor_' + su).value = skin.desc.colors[su]; });
+        Object.entries(skin.desc.images || {}).forEach(([r, url]) => edLoad(r, url, false, true));
+    }
+    if (skin && kind === 'back' && skin.desc.image) edLoad('back', skin.desc.image, false, true);
+    $('edBack').classList.toggle('hidden', kind !== 'back');
+    $('edFront').classList.toggle('hidden', kind !== 'front');
+    $('edNote').innerText = mode === 'user'
+        ? `Цена: ${SK ? SK.custom_back_price : '?'} 🪙` +
+          (replacing ? ' · заменит текущий' : '')
+        : '';
+    edRender();
+    $('editorModal').classList.remove('hidden');
+}
+function closeEditor() {
+    if (ED) Object.values(ED.slots).forEach(sl => sl.obj && URL.revokeObjectURL(sl.src));
+    ED = null; closeCrop(); $('editorModal').classList.add('hidden');
+}
+// панель выбора фото для части карты (back или ранг)
+function srcBarHTML(part) {
+    const has = !!ED.slots[part];
+    return `<span class="src-title">${part === 'back' ? 'Фото задника' : 'Ранг ' + rankName(part)}</span>
+        <label class="btn-def btn-sm auto">📁 Файл<input type="file" accept="image/*" onchange="edFile('${part}', this.files[0])"></label>
+        <div class="gal-pick"><input id="edGal_${part}" class="adm-input" type="number" min="1" placeholder="ID фото"
+            onkeydown="if(event.key==='Enter')edGallery('${part}')"><button class="btn-def btn-sm auto" onclick="edGallery('${part}')">🖼 Из галереи</button></div>
+        ${has && part !== 'back' ? `<button class="btn-def btn-sm auto" onclick="openCrop('${part}')">✏️ Расположить</button>` : ''}
+        ${has ? `<button class="btn-def btn-sm btn-fold auto" onclick="edClear('${part}')">✕ Убрать</button>` : ''}`;
+}
+function edRender() {
+    if (ED.kind === 'back') {
+        $('edBackBar').innerHTML = srcBarHTML('back');
+        if (ED.slots.back) mountCropper($('edBackCrop'), 'back');
+        else $('edBackCrop').innerHTML = '<div class="crop-empty">Загрузите файл или укажите ID фото из галереи — потом расположите его в карте</div>';
+    } else {
+        $('edRanks').innerHTML = [...ED_RANKS].map(r => {
+            const sl = ED.slots[r];
+            return `<button type="button" class="rank-slot ${sl ? 'has' : ''} ${r === ED.active ? 'active' : ''}"
+                style="${sl ? `background-image:url('${sl.thumb}')` : ''}" onclick="edSelectRank('${r}')"><b>${rankName(r)}</b></button>`;
+        }).join('');
+        $('edRankBar').innerHTML = srcBarHTML(ED.active);
+    }
+    edPreview();
+}
+function edSelectRank(r) { ED.active = r; edRender(); }
+// existing — картинка уже сохранённого скина: пока её не трогали, на сервер она не уходит (keep)
+function edLoad(part, src, obj, existing = false) {
+    const img = new Image();
+    img.onload = () => {
+        if (!ED) return;
+        const old = ED.slots[part]; if (old && old.obj) URL.revokeObjectURL(old.src);
+        ED.slots[part] = { img, src, obj, dirty: !existing, crop: { z: 1, cx: .5, cy: .5 } };   // изначально — по центру, «как было»
+        edThumb(part); edRender();
+    };
+    img.onerror = () => { if (obj) URL.revokeObjectURL(src); toast('Не удалось открыть фото'); };
+    img.src = src;
+}
+function edFile(part, file) { if (file) edLoad(part, URL.createObjectURL(file), true); }
+function edGallery(part) {
+    const id = parseInt($('edGal_' + part).value, 10);
+    if (!id) return toast('Укажите ID фото из галереи');
+    edLoad(part, '/poker/gallery_photo/' + id, false);
+}
+function edClear(part) {
+    const sl = ED.slots[part]; if (sl && sl.obj) URL.revokeObjectURL(sl.src);
+    delete ED.slots[part]; edRender();
+}
+// геометрия: фото всегда закрывает карту; crop.cx/cy — центр кадра в долях фото, z — масштаб
+function cropGeom(sl, FW, FH) {
+    const w = sl.img.naturalWidth, h = sl.img.naturalHeight, c = sl.crop;
+    const sc = Math.max(FW / w, FH / h) * c.z, bw = w * sc, bh = h * sc, hx = FW / 2 / bw, hy = FH / 2 / bh;
+    c.cx = Math.min(1 - hx, Math.max(hx, c.cx)); c.cy = Math.min(1 - hy, Math.max(hy, c.cy));
+    return { bw, bh, ox: FW / 2 - c.cx * bw, oy: FH / 2 - c.cy * bh };
+}
+function cropCanvas(sl, W, H) {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cropGeom(sl, W, H); cv.getContext('2d').drawImage(sl.img, g.ox, g.oy, g.bw, g.bh);
+    return cv;
+}
+function edThumb(part) { const sl = ED.slots[part]; if (sl) sl.thumb = cropCanvas(sl, 150, 210).toDataURL('image/jpeg', .85); }
+// кроппер: карта-рамка (у лица — с подписью ранга), фото двигается пальцем/мышью, масштаб — ползунком, колесом или щипком
+function mountCropper(box, part) {
+    const sl = ED.slots[part]; if (!sl) return;
+    const desc = part === 'back' ? null : { key: 'crop', bg: $('edBg').value, colors: { h: $('edColor_h').value }, images: { [part]: sl.src } };
+    box.innerHTML = `<div class="crop-stage">${part === 'back' ? `<div class="pc back photo crop-frame"></div>` : cardHTML(part + 'h', 'crop-frame', 0, desc)}</div>
+        <div class="crop-tools"><span>🔍</span><input type="range" min="1" max="4" step="0.01" value="${sl.crop.z}">
+        <button class="btn-def btn-sm auto" type="button" title="Сбросить">↺</button></div>
+        <div class="skin-hint">Двигайте фото, ползунок — масштаб</div>`;
+    const el = box.querySelector('.crop-frame'), range = box.querySelector('input[type=range]');
+    const apply = () => {
+        const g = cropGeom(sl, el.clientWidth, el.clientHeight);
+        el.style.backgroundImage = `url('${sl.src}')`;
+        el.style.backgroundSize = `${g.bw}px ${g.bh}px`; el.style.backgroundPosition = `${g.ox}px ${g.oy}px`;
+        range.value = sl.crop.z;
+    };
+    let commitT = null;
+    const commit = () => { sl.dirty = true; clearTimeout(commitT); commitT = setTimeout(() => { edThumb(part); if (part !== 'back') edRenderRanksOnly(); edPreview(); }, 120); };
+    const zoomTo = z => { sl.crop.z = Math.min(4, Math.max(1, z)); apply(); commit(); };
+    const pts = new Map(); let pinch0 = null;
+    el.onpointerdown = e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) pinch0 = null; };
+    el.onpointermove = e => {
+        const p = pts.get(e.pointerId); if (!p) return;
+        if (pts.size === 2) {   // щипок — масштаб
+            pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+            if (pinch0) zoomTo(pinch0.z * d / pinch0.d); else pinch0 = { d, z: sl.crop.z };
+            return;
+        }
+        const g = cropGeom(sl, el.clientWidth, el.clientHeight);
+        sl.crop.cx -= (e.clientX - p.x) / g.bw; sl.crop.cy -= (e.clientY - p.y) / g.bh;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); apply();
+    };
+    el.onpointerup = el.onpointercancel = e => { pts.delete(e.pointerId); pinch0 = null; commit(); };
+    el.addEventListener('wheel', e => { e.preventDefault(); zoomTo(sl.crop.z * (1 - e.deltaY * .0015)); }, { passive: false });
+    range.oninput = () => zoomTo(+range.value);
+    box.querySelector('button').onclick = () => { sl.crop = { z: 1, cx: .5, cy: .5 }; apply(); commit(); };
+    requestAnimationFrame(apply);
+}
+function edRenderRanksOnly() {
+    document.querySelectorAll('#edRanks .rank-slot').forEach((el, i) => {
+        const sl = ED.slots[ED_RANKS[i]]; el.style.backgroundImage = sl ? `url('${sl.thumb}')` : '';
+    });
+}
+function openCrop(part) {
+    $('cropTitle').innerText = '✏️ Расположение фото · ' + rankName(part);
+    $('cropModal').classList.remove('hidden');
+    mountCropper($('cropBox'), part);
+}
+function closeCrop() { $('cropModal').classList.add('hidden'); $('cropBox').innerHTML = ''; }
+function edPreview() {
+    if (!ED) return;
+    if (ED.kind === 'back') {
+        const d = ED.slots.back ? { key: 'preview', image: ED.slots.back.thumb } : { key: 'classic' };
+        $('edPreviewBox').innerHTML = cardHTML(null, '', 0, d) + cardHTML(null, '', 0, d);
+        return;
+    }
+    const desc = { key: 'preview', bg: $('edBg').value, images: {}, colors: {} };
+    'shdc'.split('').forEach(su => desc.colors[su] = $('edColor_' + su).value);
+    Object.entries(ED.slots).forEach(([r, sl]) => desc.images[r] = sl.thumb);
+    const withImg = [...ED_RANKS].filter(r => ED.slots[r]);
+    const ranks = withImg.length ? withImg.slice(0, 6) : ['A', 'K', 'Q', 'T'];
+    $('edPreviewBox').innerHTML = ranks.map((r, i) => cardHTML(r + 'shdc'[i % 4], '', 0, desc)).join('');
+}
+const toBlob = cv => new Promise(res => cv.toBlob(b => b ? res(b) : cv.toBlob(res, 'image/png'), 'image/webp', .9));
+async function edSubmit() {
+    const fd = new FormData(), name = $('edName').value.trim();
+    if (!name && ED.mode === 'admin') return toast('Укажите название');
+    if (ED.kind === 'back' && !ED.slots.back) return toast('Выберите фото задника');
+    if (ED.mode === 'user' && !confirm(`${myOwnBack() ? 'Заменить свой задник' : 'Загрузить задник'} за ${SK ? SK.custom_back_price : ''} фишек?`)) return;
+    fd.append('name', name || 'Мой задник');
+    // обрезаем по выбранному расположению: 360×504 (5:7); нетронутые картинки скина оставляем как есть
+    const keep = [];
+    for (const [part, sl] of Object.entries(ED.slots)) {
+        if (!sl.dirty) { keep.push(part); continue; }
+        fd.append(part === 'back' ? 'image' : 'rank_' + part, await toBlob(cropCanvas(sl, 360, 504)), part + '.webp');
+    }
+    let url = '/poker/skins/upload_back';
+    if (ED.mode === 'admin') {
+        url = ED.editId ? `/poker/admin/skins/${ED.editId}/edit` : '/poker/admin/skins';
+        if (ED.editId) fd.append('keep', keep.join(',')); else fd.append('kind', ED.kind);
+        fd.append('price', $('edPrice').value || 0);
+        if (ED.kind === 'front') {
+            fd.append('bg', $('edBg').value);
+            'shdc'.split('').forEach(su => fd.append('color_' + su, $('edColor_' + su).value));
+        }
+    }
+    const btn = $('edSave'); btn.disabled = true; btn.innerText = 'Загружаем…';
+    try {
+        await api(url, { body: fd });
+        toast(ED.mode === 'user' ? (myOwnBack() ? '🎉 Задник заменён' : '🎉 Задник загружен и выбран') : ED.editId ? '✅ Скин сохранён' : '✅ Скин добавлен');
+        closeEditor(); await loadSkins(); if ($('adminModal') && !$('adminModal').classList.contains('hidden')) admLoadSkins();
+    } catch (e) { toast(e.message); }
+    finally { btn.disabled = false; btn.innerText = 'Сохранить'; }
+}
+
+function showCards() { $('btnShow').classList.add('hidden'); transport.emit('show_cards'); }
+
+/* ---- баланс в магазине: за столом — стек, иначе — баланс из БД ---- */
+function renderBalance() {
+    const m = me(), bal = m ? m.stack : (S && S.bank_chips != null ? S.bank_chips : SK && SK.chips);
+    $('shopBalance').classList.toggle('hidden', !LOGGED_IN || bal == null);
+    $('shopBalance').innerText = '🪙 Баланс: ' + bal + (m ? ' (за столом)' : '');
+}
+
+/* ---- перемешивание колоды и тихие звуки (синтез Web Audio, без файлов) ---- */
+let soundOn = true; try { soundOn = localStorage.getItem('pk_sound') !== '0'; } catch (e) {}
+let AC = null;
+function audio() {
+    if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+}
+// браузер разрешает звук только после действия пользователя
+document.addEventListener('pointerdown', () => { if (soundOn) audio(); }, { once: true });
+function renderSoundBtn() { $('btnSound').innerText = soundOn ? '🔊' : '🔇'; }
+function toggleSound() {
+    soundOn = !soundOn; try { localStorage.setItem('pk_sound', soundOn ? '1' : '0'); } catch (e) {}
+    renderSoundBtn(); if (soundOn) { audio(); playFlick(0); }
+}
+renderSoundBtn();
+let noiseBuffer = null;
+function burst(ac, t, dur, freq, vol) {   // короткий шорох: шум через полосовой фильтр
+    if (!noiseBuffer) {
+        noiseBuffer = ac.createBuffer(1, ac.sampleRate * .5, ac.sampleRate);
+        const d = noiseBuffer.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noiseBuffer; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.1;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t, Math.random() * .4, dur + .02);
+}
+const soundReady = () => soundOn && AC && AC.state === 'running';
+function playFlick(delay) { if (soundReady()) burst(AC, AC.currentTime + delay, .05, 1900, .03); }
+function playShuffle(deckBack, players) {
+    // анимация: колода делится пополам и «рифлом» собирается обратно
+    const box = $('shuffle');
+    box.innerHTML = '<div class="shuffle">' + Array.from({ length: 12 }, (_, i) =>
+        `<div class="sh-card ${i % 2 ? 'r' : 'l'}" style="--i:${i >> 1}">${cardHTML(null, '', 0, deckBack)}</div>`).join('') + '</div>';
+    setTimeout(() => { box.innerHTML = ''; }, (SHUFFLE_T + .25) * 1000);
+    if (!soundReady()) return;
+    const t0 = AC.currentTime + .03;
+    burst(AC, t0 + .05, .2, 1100, .025);                                    // карты разделили
+    for (let i = 0; i < 24; i++) burst(AC, t0 + .32 + i * .017 + Math.random() * .005, .012, 2600 + Math.random() * 1600, .035);  // рифл
+    burst(AC, t0 + .78, .22, 850, .03);                                     // колоду выровняли
+    for (let i = 0; i < Math.min(players * 2, 12); i++) burst(AC, t0 + SHUFFLE_T + i * .06, .04, 1900, .022);  // раздача
+}
+
+/* ---- просмотр карты: нажал — увидел крупно, нажал ещё раз — закрыл ---- */
+const RANK_NAMES = { A: 'Туз', K: 'Король', Q: 'Дама', J: 'Валет', T: '10' }, SUIT_NAMES = { s: 'пики', h: 'черви', d: 'бубны', c: 'трефы' };
+document.addEventListener('click', e => {
+    const el = e.target.closest('#board .pc, #myHand .pc, #seats .pc, #comboList .pc, #results .pc');
+    if (!el || el.classList.contains('empty')) return;
+    const big = el.cloneNode(true);
+    big.classList.remove('mini', 'sm', 'prev', 'big', 'deal', 'hl', 'dim');
+    const c = el.dataset.c;
+    $('cardZoom').innerHTML = '';
+    $('cardZoom').appendChild(big);
+    $('cardZoom').insertAdjacentHTML('beforeend', `<div class="z-label">${c ? `${RANK_NAMES[c[0]] || c[0]} ${SUIT_NAMES[c[1]]}` : 'Рубашка'}</div>`);
+    $('cardZoom').classList.remove('hidden');
+});
+function closeZoom() { $('cardZoom').classList.add('hidden'); $('cardZoom').innerHTML = ''; }
+
+/* ---- лидеры ---- */
+let lbPollT = null;
+function openLeaders() { $('leaderModal').classList.remove('hidden'); loadLeaders(); }
+function closeLeaders() { clearTimeout(lbPollT); $('leaderModal').classList.add('hidden'); }
+async function loadLeaders() {
+    clearTimeout(lbPollT);
+    try {
+        const d = await api('/poker/leaderboard'), medal = ['🥇', '🥈', '🥉'];
+        $('lbList').innerHTML = d.users.map((u, i) => `<div class="lb-row ${i < 3 ? 'top' + (i + 1) : ''} ${u.tg_id === d.me ? 'me' : ''}" style="animation-delay:${Math.min(i, 15) * .03}s">
+            <span class="lb-place">${medal[i] || i + 1}</span>${userAv(u)}
+            <div class="u-info"><b>${esc(userLabel(u))}${u.tg_id === d.me ? ' · вы' : ''}</b><small>${u.username ? '@' + esc(u.username) : ''}</small></div>
+            ${u.seated ? '<span class="tag ok">за столом</span>' : ''}<span class="u-chips">🪙 ${u.chips}</span></div>`).join('')
+            || '<div class="skin-hint">Пока пусто</div>';
+        $('lbNote').innerText = (d.loading ? '⏳ ' : '') + `Игроков: ${d.total}` + (d.my_place ? ` · вы на ${d.my_place} месте` : '');
+        if (d.loading && !$('leaderModal').classList.contains('hidden')) lbPollT = setTimeout(loadLeaders, 2500);
+    } catch (e) { toast(e.message); }
+}
+
+/* ---- админ-панель ---- */
+function openAdmin() { $('adminModal').classList.remove('hidden'); setAdminTab('settings'); }
+function closeAdmin() { $('adminModal').classList.add('hidden'); }
+function setAdminTab(t) {
+    document.querySelectorAll('#adminModal .tab').forEach(b => b.classList.toggle('active', b.dataset.atab === t));
+    ['settings', 'skins', 'chips'].forEach(x => $('adm' + x[0].toUpperCase() + x.slice(1)).classList.toggle('hidden', x !== t));
+    if (t === 'settings') admLoadSettings();
+    if (t === 'skins') admLoadSkins();
+    if (t === 'chips') admLoadUsers();
+}
+async function admLoadSettings() {
+    try {
+        const d = await api('/poker/admin/settings'), cur = d.pending || d.active;
+        $('admPending').innerText = d.pending ? '⏳ Применится со следующей раздачи' : '';
+        $('admForm').innerHTML = d.spec.map(f => `<label class="fld"><span>${esc(f.label)}
+            ${d.pending && d.pending[f.key] !== d.active[f.key] ? `<b class="pend">сейчас ${d.active[f.key]}</b>` : ''}</span>
+            <input type="number" data-key="${f.key}" min="${f.min}" max="${f.max}" value="${cur[f.key]}"></label>`).join('');
+    } catch (e) { toast(e.message); }
+}
+async function admSaveSettings() {
+    const values = {};
+    document.querySelectorAll('#admForm input').forEach(i => values[i.dataset.key] = +i.value);
+    try { await api('/poker/admin/settings', { json: { values } }); toast('✅ Сохранено'); admLoadSettings(); }
+    catch (e) { toast(e.message); }
+}
+async function admLoadSkins() {
+    await loadSkins();
+    const list = (SK && SK.skins) || [], price = (id, v) => `<input class="adm-input" type="number" min="0" value="${v}" id="${id}" title="Цена">`;
+    // общая цена загрузки своего задника — как отдельный «скин», удалить нельзя
+    const upload = `<div class="adm-row">
+        <div class="prev-cards"><div class="pc back up"></div></div>
+        <div class="adm-info"><b>📤 Свой задник (загрузка игроком)</b><small>общая цена загрузки · удалить нельзя</small></div>
+        ${price('admUpPrice', SK ? SK.custom_back_price : 0)}<button class="btn-def btn-sm auto" onclick="admSaveUpPrice()">💾</button></div>`;
+    window.ADM_SKINS = {};
+    $('admSkinList').innerHTML = upload + list.map((x, i) => {
+        ADM_SKINS[x.id] = x;
+        const gallery = x.desc.special === 'gallery';
+        const prev = x.kind === 'front' ? cardHTML('Kh', '', 0, x.desc) + cardHTML('As', '', 0, x.desc) : cardHTML(null, '', 0, x.desc);
+        const info = gallery ? 'системный · каждую раздачу — случайное фото · меняется только цена'
+            : `#${x.id} · ${x.kind === 'front' ? 'лицо' : 'задник'}${x.private ? ' · личный, tg ' + x.owner_tg_id : ''}`;
+        const controls = gallery ? `${price('admPrice_' + x.id, x.price)}<button class="btn-def btn-sm auto" onclick="admSaveSkin(${x.id}, true)">💾</button>`
+            : `${x.private ? '' : `${price('admPrice_' + x.id, x.price)}
+                <label><input type="checkbox" id="admActive_${x.id}" ${x.is_active ? 'checked' : ''}> в магазине</label>
+                <button class="btn-def btn-sm auto" onclick="admSaveSkin(${x.id})" title="Сохранить цену">💾</button>`}
+               <button class="btn-def btn-sm auto" onclick="openEditor('admin', ADM_SKINS[${x.id}].kind, ADM_SKINS[${x.id}])" title="Редактировать">✏️</button>
+               <button class="btn-def btn-sm btn-fold auto" onclick="admDeleteSkin(${x.id}, '${esc(x.name).replace(/'/g, '')}')" title="Удалить">🗑</button>`;
+        return `<div class="adm-row" style="animation-delay:${i * .03}s"><div class="prev-cards">${prev}</div>
+            <div class="adm-info"><b>${esc(x.name)}</b><small>${info}</small></div>${controls}</div>`;
+    }).join('');
+}
+async function admSaveSkin(id, priceOnly = false) {
+    const body = { price: +$('admPrice_' + id).value };
+    if (!priceOnly) body.is_active = $('admActive_' + id).checked;
+    try { await api('/poker/admin/skins/' + id, { json: body }); toast('✅ Сохранено'); admLoadSkins(); }
+    catch (e) { toast(e.message); }
+}
+async function admSaveUpPrice() {
+    try { await api('/poker/admin/settings', { json: { values: { custom_back_price: +$('admUpPrice').value } } }); toast('✅ Цена загрузки сохранена'); admLoadSkins(); }
+    catch (e) { toast(e.message); }
+}
+async function admDeleteSkin(id, name) {
+    if (!confirm(`Удалить скин «${name}»? У всех, у кого он выбран, вернётся классика.`)) return;
+    try { await api('/poker/admin/skins/' + id, { method: 'DELETE' }); toast('🗑 Удалён'); admLoadSkins(); }
+    catch (e) { toast(e.message); }
+}
+let admUsers = {}, admPick = null, admSearchT = null, admPollT = null;
+const userLabel = u => u.first_name || (u.username ? '@' + u.username : 'id ' + u.tg_id);
+const userAv = u => `<div class="u-av" data-l="${esc((userLabel(u).replace(/^@/, '')[0] || '?').toUpperCase())}"><img src="${u.avatar}" alt="" loading="lazy" onerror="this.remove()"></div>`;
+function admSearchUsers() { clearTimeout(admSearchT); admSearchT = setTimeout(admLoadUsers, 250); }
+async function admLoadUsers() {
+    clearTimeout(admPollT);
+    try {
+        const d = await api('/poker/admin/users?q=' + encodeURIComponent($('admUserQ').value.trim()));
+        d.users.forEach(u => admUsers[u.tg_id] = u);
+        $('admUserNote').innerText = (d.loading ? '⏳ ' : '') + `Найдено: ${d.total}` + (d.total > d.users.length ? `, показаны первые ${d.users.length}` : '');
+        $('admUserList').innerHTML = d.users.map((u, i) => `<button type="button" class="user-row ${u.tg_id === admPick ? 'sel' : ''}" style="animation-delay:${Math.min(i, 12) * .02}s" onclick="admPickUser('${u.tg_id}')">
+            ${userAv(u)}<div class="u-info"><b>${esc(userLabel(u))}</b><small>${u.username ? '@' + esc(u.username) + ' · ' : ''}id ${u.tg_id}</small></div>
+            ${u.seated ? '<span class="tag ok">за столом</span>' : ''}<span class="u-chips">🪙 ${u.chips}</span></button>`).join('')
+            || '<div class="skin-hint">Никого не нашлось</div>';
+        admRenderPick();
+        // пока имена грузятся — обновляем список, если вкладка открыта
+        if (d.loading && !$('adminModal').classList.contains('hidden') && !$('admChips').classList.contains('hidden')) admPollT = setTimeout(admLoadUsers, 2500);
+    } catch (e) { toast(e.message); }
+}
+function admPickUser(id) {
+    admPick = id;
+    document.querySelectorAll('.user-row').forEach(el => el.classList.toggle('sel', el.getAttribute('onclick').includes(`'${id}'`)));
+    admRenderPick();
+}
+function admRenderPick() {
+    const u = admPick && admUsers[admPick];
+    $('admPicked').classList.toggle('hidden', !u);
+    $('admGiveBtn').disabled = !u;
+    $('admGiveBtn').innerText = u ? '🪙 Начислить — ' + userLabel(u) : 'Выберите пользователя';
+    if (u) $('admPicked').innerHTML = `${userAv(u)}<div class="u-info"><b>${esc(userLabel(u))}</b><small>${u.username ? '@' + esc(u.username) + ' · ' : ''}id ${u.tg_id}${u.seated ? ' · за столом' : ''}</small></div><span class="u-chips">🪙 ${u.chips}</span>`;
+}
+async function admGiveChips() {
+    const u = admUsers[admPick]; if (!u) return;
+    const amount = +$('admChipsAmount').value;
+    if (!amount) return toast('Укажите сумму');
+    try {
+        const d = await api('/poker/admin/chips', { json: { tg_id: u.tg_id, amount } });
+        toast(`✅ ${userLabel(u)}: ${amount > 0 ? '+' : ''}${amount} → ${d.chips}`);
+        u.chips = d.chips; admLoadUsers();
+    } catch (e) { toast(e.message); }
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('cardZoom').classList.contains('hidden')) return closeZoom();
+    document.querySelectorAll('.panel-pop').forEach(x => x.classList.add('hidden'));
+    if (!$('cropModal').classList.contains('hidden')) return closeCrop();
+    if (!$('editorModal').classList.contains('hidden')) return closeEditor();
+    closeSettings(); closeLeaders(); if ($('adminModal')) closeAdmin();
+});
+</script>
+</body>
+</html>
