@@ -276,15 +276,16 @@
         .members-list:has(li) { grid-template-rows: 1fr; }
         .members { min-height: 0; overflow: hidden; }
         .members:not(:empty) { animation: reveal 0.2s ease-out both; }
-        .members li {
+        .member-row {
             display: flex;
             align-items: center;
             gap: 8px;
             padding: 5px 0;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             color: #86deff;
+            font-size: 0.875rem;
         }
-        .members .member-self { color: #d7adff; font-weight: 600; }
+        .member-self { color: #d7adff; font-weight: 600; }
         .members li:last-child { border-bottom: 0; }
         .member-avatar {
             position: relative;
@@ -326,12 +327,14 @@
         }
         .page-notice {
             position: fixed;
-            z-index: 1;
+            z-index: 2;
             right: 24px;
             bottom: calc(16px + env(safe-area-inset-bottom));
             max-width: calc(100% - 48px);
             box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
         }
+        .leaving-items { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+        .leaving-items > li { position: absolute; list-style: none; pointer-events: none; }
         @media (max-width: 640px) {
             body { padding: 16px 12px calc(76px + env(safe-area-inset-bottom)); }
             .top-bar { padding: 14px; gap: 12px; }
@@ -409,6 +412,7 @@
             </div>
         </div>
     </main>
+    <ul class="list leaving-items" id="leaving-items" aria-hidden="true" inert></ul>
     <p class="notice page-notice" id="page-notice" role="status"></p>
 
     <script>
@@ -428,13 +432,15 @@
         const suggestions = $('tag-suggestions');
         const search = $('search');
         const ownTags = $('my-tags');
+        const catalogList = $('catalog');
+        const leavingItems = $('leaving-items');
         const narrowScreen = matchMedia('(max-width: 640px)');
-        let myTags = [];
-        let catalog = [];
+        const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+        let myTags = null;
+        let catalog = null;
         let ownColumnCount = 0;
         let activeSuggestion = -1;
         let myTagsReady = false;
-        let catalogReady = false;
         let loadingTags = false;
         let saving = false;
         let expandedButton = null;
@@ -482,27 +488,112 @@
             return button;
         }
 
-        function renderTagColumns(container, items, columnCount) {
-            const previousButton = container.contains(expandedButton) ? expandedButton : null;
-            const focused = document.activeElement;
-            const columns = Array.from({ length: columnCount }, () => {
-                const list = document.createElement('ul');
-                list.className = 'list tag-column';
-                return list;
+        function setListItems(list, items) {
+            const wanted = new Set(items);
+            [...list.children].forEach((item) => { if (!wanted.has(item)) item.remove(); });
+            items.forEach((item, index) => {
+                const current = list.children[index];
+                if (current !== item) list.insertBefore(item, current ?? null);
             });
-            items.forEach((item, index) => columns[index % columnCount].append(item));
-            container.replaceChildren(...columns);
-            if (!previousButton) return;
+        }
 
-            const button = [...container.querySelectorAll('button[data-tag]')]
-                .find((candidate) => candidate.dataset.tag === previousButton.dataset.tag);
-            if (!button) {
-                closeMembers();
+        function animateListChange(getItems, update) {
+            if (reducedMotion.matches) {
+                update();
                 return;
             }
-            placeMembers(button);
-            if (focused === previousButton) button.focus({ preventScroll: true });
-            else if (membersPanel.contains(focused)) focused.focus({ preventScroll: true });
+
+            const previous = new Map([...getItems()].map((item) => [item, item.getBoundingClientRect()]));
+            // Сохраняем видимые позиции до остановки незавершённых анимаций.
+            previous.forEach((_, item) => item.getAnimations().forEach((animation) => animation.cancel()));
+            update();
+            const current = new Map([...getItems()].map((item) => [item, item.getBoundingClientRect()]));
+            const options = { duration: 260, easing: 'cubic-bezier(0.2, 0.75, 0.25, 1)' };
+
+            current.forEach((rect, item) => {
+                const before = previous.get(item);
+                if (!isVisible(rect) && (!before || !isVisible(before))) return;
+                if (!before) {
+                    item.animate([{ opacity: 0, transform: 'translateY(8px) scale(0.97)' }, { opacity: 1, transform: 'none' }], options);
+                    return;
+                }
+                const x = before.left - rect.left;
+                const y = before.top - rect.top;
+                if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) {
+                    item.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], options);
+                }
+            });
+
+            previous.forEach((rect, item) => {
+                if (current.has(item) || !isVisible(rect)) return;
+                const copy = item.cloneNode(true);
+                copy.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+                copy.style.left = `${rect.left}px`;
+                copy.style.top = `${rect.top}px`;
+                copy.style.width = `${rect.width}px`;
+                leavingItems.append(copy);
+                const animation = copy.animate([
+                    { opacity: 1, transform: 'none' },
+                    { opacity: 0, transform: 'translateY(-5px) scale(0.96)' },
+                ], { ...options, duration: 200 });
+                animation.finished.then(() => copy.remove(), () => copy.remove());
+            });
+        }
+
+        function isVisible(rect) {
+            return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
+        }
+
+        function reconcileTagOrder(previous, incoming, compare) {
+            if (previous === null) {
+                return incoming.sort(compare).map((entry, position) => ({ ...entry, position }));
+            }
+
+            const byTag = new Map(incoming.map((entry) => [entry.tag, entry]));
+            const ordered = [];
+            previous.forEach(({ tag, position }) => {
+                if (!byTag.has(tag)) return;
+                ordered.push({ ...byTag.get(tag), position });
+                byTag.delete(tag);
+            });
+
+            // Сохраняем позиции оставшихся тегов, чтобы они не перескакивали между колонками.
+            let position = (ordered.at(-1)?.position ?? -1) + 1;
+            byTag.forEach((entry) => ordered.push({ ...entry, position: position++ }));
+            return ordered;
+        }
+
+        function isOwnTag(tag) {
+            return myTags?.some((entry) => entry.tag === tag) ?? false;
+        }
+
+        function renderTagColumns(container, tags, columnCount, makeItem) {
+            const previous = new Map([...container.querySelectorAll('.tag-column > li')].map((item) => [item.dataset.tag, item]));
+            const focused = document.activeElement;
+            const columns = [...container.children];
+            while (columns.length < columnCount) {
+                const list = document.createElement('ul');
+                list.className = 'list tag-column';
+                container.append(list);
+                columns.push(list);
+            }
+
+            const itemsByColumn = Array.from({ length: columnCount }, () => []);
+            tags.forEach((entry) => {
+                const item = previous.get(entry.tag) ?? makeItem(entry);
+                item.dataset.tag = entry.tag;
+                if (entry.count !== undefined) updateTagCount(item, entry.count);
+                itemsByColumn[entry.position % columnCount].push(item);
+            });
+            itemsByColumn.forEach((items, index) => setListItems(columns[index], items));
+            columns.slice(columnCount).forEach((column) => column.remove());
+
+            if (expandedButton && !expandedButton.isConnected) {
+                closeMembers();
+            }
+            if (focused !== document.body && focused.isConnected && document.activeElement === document.body) {
+                focused.focus({ preventScroll: true });
+            }
         }
 
         function getOwnColumnCount() {
@@ -512,49 +603,68 @@
             return Math.max(1, Math.floor((parseFloat(style.width) + gap) / (minWidth + gap)));
         }
 
+        function makeOwnTag({ tag }) {
+            const item = document.createElement('li');
+            item.className = 'chip-item';
+            const chip = document.createElement('div');
+            chip.className = 'chip';
+            const name = makeTagButton('chip-name', `#${tag}`, tag);
+            const remove = makeButton('chip-remove', '×', () => updateTag(tag, false));
+            remove.setAttribute('aria-label', `Удалить тег ${tag}`);
+            chip.append(name, remove);
+            item.append(chip);
+            return item;
+        }
+
         function renderMyTags() {
-            const items = myTags.map((tag) => {
-                const item = document.createElement('li');
-                item.className = 'chip-item';
-                const chip = document.createElement('div');
-                chip.className = 'chip';
-                const name = makeTagButton('chip-name', `#${tag}`, tag);
-                const remove = makeButton('chip-remove', '×', () => updateTag(tag, false));
-                remove.setAttribute('aria-label', `Удалить тег ${tag}`);
-                chip.append(name, remove);
-                item.append(chip);
-                return item;
-            });
             ownColumnCount = getOwnColumnCount();
-            renderTagColumns(ownTags, items, ownColumnCount);
-            $('my-status').textContent = items.length ? '' : 'У вас пока нет тегов.';
+            renderTagColumns(ownTags, myTags, ownColumnCount, makeOwnTag);
+            $('my-status').textContent = myTags.length ? '' : 'У вас пока нет тегов.';
         }
 
         function normalizeQuery(value) {
             return value.trim().replace(/^#/, '').toLocaleLowerCase('ru');
         }
 
+        function makeCatalogTag({ tag }) {
+            const item = document.createElement('li');
+            const row = makeTagButton('tag-row', '', tag);
+            const name = document.createElement('span');
+            name.className = 'tag-name';
+            name.textContent = `#${tag}`;
+            const counter = document.createElement('span');
+            counter.className = 'count';
+            const chevron = document.createElement('span');
+            chevron.className = 'chevron';
+            chevron.textContent = '›';
+            chevron.setAttribute('aria-hidden', 'true');
+            row.append(name, counter, chevron);
+            item.append(row);
+            return item;
+        }
+
+        function updateTagCount(item, count) {
+            const counter = item.querySelector('.count');
+            const label = `${count} ${plural.select(count) === 'few' ? 'человека' : 'человек'}`;
+            if (counter.textContent === label) return;
+            const hadCount = Boolean(counter.textContent);
+            counter.textContent = label;
+            if (hadCount && !reducedMotion.matches) {
+                counter.getAnimations().forEach((animation) => animation.cancel());
+                counter.animate([
+                    { opacity: 0.65, transform: 'scale(0.92)' },
+                    { opacity: 1, transform: 'none' },
+                ], { duration: 240, easing: 'ease-out' });
+            }
+        }
+
         function renderCatalog() {
             const query = normalizeQuery(search.value);
-            const items = catalog.filter(({ tag }) => normalizeQuery(tag).includes(query)).map(({ tag, count }) => {
-                const item = document.createElement('li');
-                const row = makeTagButton('tag-row', '', tag);
-                const name = document.createElement('span');
-                name.className = 'tag-name';
-                name.textContent = `#${tag}`;
-                const counter = document.createElement('span');
-                counter.className = 'count';
-                counter.textContent = `${count} ${plural.select(count) === 'few' ? 'человека' : 'человек'}`;
-                const chevron = document.createElement('span');
-                chevron.className = 'chevron';
-                chevron.textContent = '›';
-                chevron.setAttribute('aria-hidden', 'true');
-                row.append(name, counter, chevron);
-                item.append(row);
-                return item;
-            });
-            renderTagColumns($('catalog'), items, narrowScreen.matches ? 1 : 2);
-            $('catalog-status').textContent = items.length ? '' : (query ? 'Теги не найдены.' : 'Тегов пока нет.');
+            const tags = query
+                ? catalog.filter(({ tag }) => normalizeQuery(tag).includes(query)).map((entry, position) => ({ ...entry, position }))
+                : catalog;
+            renderTagColumns(catalogList, tags, narrowScreen.matches ? 1 : 2, makeCatalogTag);
+            $('catalog-status').textContent = tags.length ? '' : (query ? 'Теги не найдены.' : 'Тегов пока нет.');
         }
 
         function highlightSuggestion(index) {
@@ -589,8 +699,8 @@
                 return;
             }
 
-            const matches = catalog.map(({ tag }) => ({ tag, name: normalizeQuery(tag) }))
-                .filter(({ tag, name }) => !myTags.includes(tag) && name.includes(query));
+            const matches = (catalog ?? []).map(({ tag }) => ({ tag, name: normalizeQuery(tag) }))
+                .filter(({ tag, name }) => !isOwnTag(tag) && name.includes(query));
             matches.sort((a, b) => Number(b.name.startsWith(query)) - Number(a.name.startsWith(query)));
             const options = matches.slice(0, 7).map(({ tag }, index) => {
                 const option = document.createElement('li');
@@ -612,8 +722,8 @@
         function updateControls() {
             const disabled = saving || loadingTags || !myTagsReady;
             $('add-controls').disabled = disabled;
-            document.querySelectorAll('.chip-remove').forEach((button) => { button.disabled = disabled; });
-            const isMine = myTags.includes(expandedButton?.dataset.tag);
+            ownTags.querySelectorAll('.chip-remove').forEach((button) => { button.disabled = disabled; });
+            const isMine = isOwnTag(expandedButton?.dataset.tag);
             membersAction.disabled = disabled;
             membersAction.textContent = isMine ? 'Удалить у себя' : 'Добавить себе';
             membersAction.classList.toggle('primary', !isMine);
@@ -623,39 +733,45 @@
         async function refreshTags() {
             if (loadingTags) return;
             loadingTags = true;
-            $('load-error').hidden = true;
             updateControls();
             const [mine, all] = await Promise.allSettled([api(endpoints.mine), api(endpoints.catalog)]);
 
-            myTagsReady = mine.status === 'fulfilled';
-            if (myTagsReady) {
-                myTags = mine.value.sort(byName.compare);
-                renderMyTags();
-            } else {
-                $('my-status').textContent = 'Не удалось загрузить ваши теги.';
-            }
+            const render = () => {
+                myTagsReady = mine.status === 'fulfilled';
+                if (myTagsReady) {
+                    myTags = reconcileTagOrder(myTags, mine.value.map((tag) => ({ tag })), (a, b) => byName.compare(a.tag, b.tag));
+                    renderMyTags();
+                } else {
+                    $('my-status').textContent = 'Не удалось загрузить ваши теги.';
+                }
 
-            if (all.status === 'fulfilled') {
-                catalogReady = true;
-                catalog = all.value.sort((a, b) => b.count - a.count || byName.compare(a.tag, b.tag));
-                renderCatalog();
-            } else {
-                $('catalog-status').textContent = 'Не удалось загрузить каталог тегов.';
-            }
+                if (all.status === 'fulfilled') {
+                    catalog = reconcileTagOrder(catalog, all.value, (a, b) => b.count - a.count || byName.compare(a.tag, b.tag));
+                    renderCatalog();
+                } else {
+                    $('catalog-status').textContent = 'Не удалось загрузить каталог тегов.';
+                }
 
-            const failed = [mine, all].find((result) => result.status === 'rejected');
-            if (failed) {
-                $('load-error-text').textContent = failed.reason.message;
-                $('load-error').hidden = false;
+                const failed = [mine, all].find((result) => result.status === 'rejected');
+                if (failed) $('load-error-text').textContent = failed.reason.message;
+                $('load-error').hidden = !failed;
+            };
+
+            if (myTags === null && catalog === null) {
+                render();
+            } else {
+                animateListChange(() => document.querySelectorAll('.tag-column > li, .catalog-card .section-head'), render);
             }
             loadingTags = false;
             updateControls();
         }
 
-        function makeMemberRow(member) {
+        function makeMemberRow(member, key) {
             const item = document.createElement('li');
+            item.className = 'member-row';
+            item.dataset.member = key;
             if (member.is_self) {
-                item.className = 'member-self';
+                item.classList.add('member-self');
                 item.setAttribute('aria-current', 'true');
             }
 
@@ -683,7 +799,7 @@
             return item;
         }
 
-        async function loadMembers(tag) {
+        async function loadMembers(tag, keepVisible = false) {
             membersRequest?.abort();
             const controller = new AbortController();
             membersRequest = controller;
@@ -691,14 +807,36 @@
             const status = $('members-status');
             const retry = $('members-retry');
             retry.hidden = true;
-            list.replaceChildren();
             status.classList.remove('error');
-            status.textContent = 'Загрузка участников…';
+            if (!keepVisible) {
+                list.replaceChildren();
+                status.textContent = 'Загрузка участников…';
+            }
             try {
                 const members = await api(tagUrl(endpoints.members, tag), { signal: controller.signal });
                 if (controller.signal.aborted) return;
-                status.textContent = members.length ? '' : 'Пока ни у кого нет этого тега.';
-                list.replaceChildren(...members.map(makeMemberRow));
+                const update = () => {
+                    status.textContent = members.length ? '' : 'Пока ни у кого нет этого тега.';
+                    const previous = new Map();
+                    for (const item of list.children) {
+                        const key = item.dataset.member;
+                        if (!previous.has(key)) previous.set(key, []);
+                        previous.get(key).push(item);
+                    }
+                    setListItems(list, members.map((member) => {
+                        const key = JSON.stringify([member.is_self, member.name, member.avatar_url]);
+                        return previous.get(key)?.shift() ?? makeMemberRow(member, key);
+                    }));
+                };
+                if (keepVisible) {
+                    const rowsBelow = [];
+                    for (let row = expandedButton.closest('li').nextElementSibling; row; row = row.nextElementSibling) {
+                        rowsBelow.push(row);
+                    }
+                    animateListChange(() => [...list.children, membersAction, ...rowsBelow], update);
+                } else {
+                    update();
+                }
             } catch (error) {
                 if (controller.signal.aborted) return;
                 status.classList.add('error');
@@ -745,6 +883,8 @@
                 return;
             }
             const focused = document.activeElement;
+            const chip = focused.closest('.chip-item');
+            const neighbor = chip?.nextElementSibling ?? chip?.previousElementSibling;
             saving = true;
             updateControls();
             try {
@@ -755,7 +895,7 @@
                 });
                 announce(result.message);
                 await refreshTags();
-                if (expandedButton?.dataset.tag === tag) loadMembers(tag);
+                if (expandedButton?.dataset.tag === tag) loadMembers(tag, true);
                 return true;
             } catch (error) {
                 announce(error.message, true);
@@ -763,15 +903,23 @@
                 saving = false;
                 updateControls();
                 if (document.activeElement === document.body) {
-                    if (focused.isConnected && !focused.matches(':disabled')) focused.focus();
-                    else if (expandedButton?.dataset.tag === tag) expandedButton.focus();
-                    else if (myTagsReady) tagInput.focus();
+                    if (focused !== document.body && focused.isConnected && !focused.matches(':disabled')) {
+                        focused.focus({ preventScroll: true });
+                    } else if (expandedButton?.dataset.tag === tag) {
+                        expandedButton.focus({ preventScroll: true });
+                    } else if (neighbor?.isConnected) {
+                        neighbor.querySelector('.chip-name').focus({ preventScroll: true });
+                    } else if (myTagsReady) {
+                        tagInput.focus({ preventScroll: true });
+                    }
                 }
             }
         }
 
-        search.addEventListener('input', () => { if (catalogReady) renderCatalog(); });
-        narrowScreen.addEventListener('change', () => { if (catalogReady) renderCatalog(); });
+        search.addEventListener('input', () => {
+            if (catalog !== null) animateListChange(() => catalogList.querySelectorAll('.tag-column > li'), renderCatalog);
+        });
+        narrowScreen.addEventListener('change', () => { if (catalog !== null) renderCatalog(); });
         new ResizeObserver(() => {
             if (!myTagsReady || getOwnColumnCount() === ownColumnCount) return;
             renderMyTags();
@@ -805,7 +953,7 @@
         });
 
         $('retry').addEventListener('click', refreshTags);
-        $('members-retry').addEventListener('click', () => loadMembers(expandedButton.dataset.tag));
+        $('members-retry').addEventListener('click', () => loadMembers(expandedButton.dataset.tag, $('members').childElementCount > 0));
         $('add-form').addEventListener('submit', async (event) => {
             event.preventDefault();
             closeSuggestions();
@@ -818,7 +966,7 @@
         });
         membersAction.addEventListener('click', () => {
             const tag = expandedButton.dataset.tag;
-            updateTag(tag, !myTags.includes(tag));
+            updateTag(tag, !isOwnTag(tag));
         });
 
         refreshTags();
