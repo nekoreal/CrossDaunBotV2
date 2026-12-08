@@ -20,6 +20,7 @@
         }
 
         * { box-sizing: border-box; }
+        html { scrollbar-gutter: stable; }
         [hidden] { display: none !important; }
         body {
             margin: 0;
@@ -142,6 +143,36 @@
         .field:focus { border-color: rgba(0, 242, 254, 0.58); box-shadow: 0 0 12px rgba(0, 242, 254, 0.14); }
         .field::placeholder, .muted { color: var(--text-muted); }
         .add-form fieldset { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+        .tag-picker { position: relative; min-width: 0; }
+        .list.tag-suggestions {
+            position: absolute;
+            z-index: 2;
+            inset: calc(100% + 6px) 0 auto;
+            max-height: min(248px, 42vh);
+            overflow-y: auto;
+            padding: 5px;
+            border: 1px solid var(--border-glow);
+            border-radius: 12px;
+            background: #151c26;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+            animation: reveal 0.18s ease-out both;
+        }
+
+        .tag-suggestions li {
+            min-height: 36px;
+            padding: 8px 10px;
+            border-radius: 7px;
+            color: var(--text-main);
+            cursor: pointer;
+            font-size: 0.9rem;
+            overflow-wrap: anywhere;
+        }
+
+        .tag-suggestions li:hover, .tag-suggestions li[aria-selected="true"] {
+            background: rgba(0, 242, 254, 0.1);
+            color: var(--accent-cyan);
+        }
+
         .search { position: relative; }
         .search .field { padding-inline-start: 38px; }
         .search::before, .search::after { content: ''; position: absolute; pointer-events: none; color: var(--text-muted); }
@@ -156,11 +187,14 @@
         .search::after { top: calc(50% + 5px); left: 24px; width: 6px; height: 1.5px; background: currentColor; transform: rotate(45deg); }
 
         .list { padding: 0; margin: 0; list-style: none; }
-        .chips {
+        .chips, .catalog, .tag-column {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr));
             align-items: start;
             gap: 8px;
+        }
+        .chips {
+            --chip-min-width: 152px;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--chip-min-width)), 1fr));
         }
 
         .chip-item { min-width: 0; }
@@ -187,7 +221,8 @@
         .chip-remove { padding: 0; border-radius: 0 11px 11px 0; color: var(--danger); font-size: 1.125rem; }
         .chip-remove:hover:not(:disabled) { background: rgba(255, 85, 85, 0.14); }
 
-        .catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 8px; }
+        .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .tag-column { min-width: 0; }
         .tag-row {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto auto;
@@ -215,10 +250,18 @@
             font-size: 0.78rem;
             font-variant-numeric: tabular-nums;
         }
-        .chevron { color: var(--accent-cyan); font-size: 1.3rem; line-height: 1; }
+        .chevron { color: var(--accent-cyan); font-size: 1.3rem; line-height: 1; transition: transform 0.22s ease; }
         .tag-row[aria-expanded="true"] .chevron { transform: rotate(90deg); }
 
         .tag-members {
+            display: grid;
+            grid-template-rows: 0fr;
+            opacity: 0;
+            transition: grid-template-rows 0.26s cubic-bezier(0.2, 0.75, 0.25, 1), opacity 0.2s ease;
+        }
+        .tag-members.is-open { grid-template-rows: 1fr; opacity: 1; }
+        .members-body { min-height: 0; overflow: hidden; }
+        .members-content {
             margin-top: 6px;
             padding: 10px 12px;
             border: 1px solid var(--border-glow);
@@ -229,8 +272,45 @@
         }
 
         .members-heading { margin-bottom: 4px; font-weight: 600; }
-        .members li { padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+        .members-list { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.22s ease-out; }
+        .members-list:has(li) { grid-template-rows: 1fr; }
+        .members { min-height: 0; overflow: hidden; }
+        .members:not(:empty) { animation: reveal 0.2s ease-out both; }
+        .members li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            color: #86deff;
+        }
+        .members .member-self { color: #d7adff; font-weight: 600; }
         .members li:last-child { border-bottom: 0; }
+        .member-avatar {
+            position: relative;
+            display: grid;
+            place-items: center;
+            flex: 0 0 28px;
+            height: 28px;
+            overflow: hidden;
+            border: 1px solid rgba(134, 222, 255, 0.26);
+            border-radius: 50%;
+            background: rgba(0, 242, 254, 0.08);
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .member-self .member-avatar { border-color: rgba(215, 173, 255, 0.42); background: rgba(157, 78, 221, 0.16); }
+        .member-avatar img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            transition: opacity 0.16s ease-out;
+        }
+        .member-avatar img.is-loaded { opacity: 1; }
+        .member-name { min-width: 0; }
         .members-retry, .members-action { width: 100%; margin-top: 8px; padding-inline: 8px; }
         .tag-members .error { color: var(--danger); }
         .error { color: var(--danger); }
@@ -239,6 +319,11 @@
         .notice { padding: 10px 14px; border: 1px solid var(--border-glow); border-radius: 12px; color: var(--success); background: #12161f; }
         .notice.error { color: var(--danger); border-color: rgba(255, 85, 85, 0.32); }
         .notice:empty { display: none; }
+        .notice:not(:empty) { animation: reveal 0.2s ease-out both; }
+        @keyframes reveal {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
         .page-notice {
             position: fixed;
             z-index: 1;
@@ -252,7 +337,7 @@
             .top-bar { padding: 14px; gap: 12px; }
             .layout { padding: 14px; }
             .own-card { padding: 12px; }
-            .chips { grid-template-columns: repeat(auto-fill, minmax(min(100%, 116px), 1fr)); }
+            .chips { --chip-min-width: 116px; }
             .catalog-card { padding: 0; }
             .section-head, .catalog { grid-template-columns: minmax(0, 1fr); }
             .section-head { margin-bottom: 12px; }
@@ -261,8 +346,8 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
-            .workspace { animation: none; }
-            .button, .chip, .tag-row, .field { transition: none; }
+            .workspace, .list.tag-suggestions, .members:not(:empty), .notice:not(:empty) { animation: none; }
+            .button, .chip, .tag-row, .field, .tag-members, .members-list, .chevron, .member-avatar img { transition: none; }
         }
     </style>
 </head>
@@ -286,14 +371,18 @@
                     <h2 id="my-heading">Мои теги</h2>
                     <form class="add-form" id="add-form">
                         <fieldset id="add-controls" disabled>
-                            <input class="field" id="tag-name" aria-label="Название тега" placeholder="Название тега"
-                                   required maxlength="50" autocomplete="off">
+                            <div class="tag-picker">
+                                <input class="field" id="tag-name" aria-label="Название тега" placeholder="Название тега"
+                                       required maxlength="50" autocomplete="off" role="combobox" aria-autocomplete="list"
+                                       aria-expanded="false" aria-controls="tag-suggestions">
+                                <ul class="list tag-suggestions" id="tag-suggestions" role="listbox" aria-label="Существующие теги" hidden></ul>
+                            </div>
                             <button class="button primary" type="submit">Добавить</button>
                         </fieldset>
                     </form>
                 </div>
                 <p class="muted" id="my-status" role="status">Загрузка ваших тегов…</p>
-                <ul class="list chips" id="my-tags"></ul>
+                <div class="chips" id="my-tags"></div>
             </section>
 
             <section class="card catalog-card" aria-labelledby="catalog-heading">
@@ -304,16 +393,20 @@
                     </div>
                 </div>
                 <p class="muted" id="catalog-status" role="status">Загрузка тегов…</p>
-                <ul class="list catalog" id="catalog"></ul>
+                <div class="catalog" id="catalog"></div>
             </section>
         </div>
 
-        <div class="tag-members" id="tag-members" hidden>
-            <p class="members-heading">У кого есть тег</p>
-            <p class="muted" id="members-status" role="status"></p>
-            <ul class="list members" id="members"></ul>
-            <button class="button members-retry" id="members-retry" type="button" hidden>Повторить загрузку</button>
-            <button class="button members-action" id="members-action" type="button" disabled></button>
+        <div class="tag-members" id="tag-members" hidden inert>
+            <div class="members-body">
+                <div class="members-content">
+                    <p class="members-heading">У кого есть тег</p>
+                    <p class="muted" id="members-status" role="status"></p>
+                    <div class="members-list"><ul class="list members" id="members"></ul></div>
+                    <button class="button members-retry" id="members-retry" type="button" hidden>Повторить загрузку</button>
+                    <button class="button members-action" id="members-action" type="button" disabled></button>
+                </div>
+            </div>
         </div>
     </main>
     <p class="notice page-notice" id="page-notice" role="status"></p>
@@ -332,9 +425,14 @@
         const membersPanel = $('tag-members');
         const membersAction = $('members-action');
         const tagInput = $('tag-name');
+        const suggestions = $('tag-suggestions');
         const search = $('search');
+        const ownTags = $('my-tags');
+        const narrowScreen = matchMedia('(max-width: 640px)');
         let myTags = [];
         let catalog = [];
+        let ownColumnCount = 0;
+        let activeSuggestion = -1;
         let myTagsReady = false;
         let catalogReady = false;
         let loadingTags = false;
@@ -384,13 +482,19 @@
             return button;
         }
 
-        function replaceTagItems(list, items) {
-            const previousButton = list.contains(expandedButton) ? expandedButton : null;
+        function renderTagColumns(container, items, columnCount) {
+            const previousButton = container.contains(expandedButton) ? expandedButton : null;
             const focused = document.activeElement;
-            list.replaceChildren(...items);
+            const columns = Array.from({ length: columnCount }, () => {
+                const list = document.createElement('ul');
+                list.className = 'list tag-column';
+                return list;
+            });
+            items.forEach((item, index) => columns[index % columnCount].append(item));
+            container.replaceChildren(...columns);
             if (!previousButton) return;
 
-            const button = [...list.querySelectorAll('button[data-tag]')]
+            const button = [...container.querySelectorAll('button[data-tag]')]
                 .find((candidate) => candidate.dataset.tag === previousButton.dataset.tag);
             if (!button) {
                 closeMembers();
@@ -399,6 +503,13 @@
             placeMembers(button);
             if (focused === previousButton) button.focus({ preventScroll: true });
             else if (membersPanel.contains(focused)) focused.focus({ preventScroll: true });
+        }
+
+        function getOwnColumnCount() {
+            const style = getComputedStyle(ownTags);
+            const gap = parseFloat(style.columnGap);
+            const minWidth = parseFloat(style.getPropertyValue('--chip-min-width'));
+            return Math.max(1, Math.floor((parseFloat(style.width) + gap) / (minWidth + gap)));
         }
 
         function renderMyTags() {
@@ -414,13 +525,18 @@
                 item.append(chip);
                 return item;
             });
-            replaceTagItems($('my-tags'), items);
+            ownColumnCount = getOwnColumnCount();
+            renderTagColumns(ownTags, items, ownColumnCount);
             $('my-status').textContent = items.length ? '' : 'У вас пока нет тегов.';
         }
 
+        function normalizeQuery(value) {
+            return value.trim().replace(/^#/, '').toLocaleLowerCase('ru');
+        }
+
         function renderCatalog() {
-            const query = search.value.trim().replace(/^#/, '').toLocaleLowerCase('ru');
-            const items = catalog.filter(({ tag }) => tag.toLocaleLowerCase('ru').includes(query)).map(({ tag, count }) => {
+            const query = normalizeQuery(search.value);
+            const items = catalog.filter(({ tag }) => normalizeQuery(tag).includes(query)).map(({ tag, count }) => {
                 const item = document.createElement('li');
                 const row = makeTagButton('tag-row', '', tag);
                 const name = document.createElement('span');
@@ -437,8 +553,60 @@
                 item.append(row);
                 return item;
             });
-            replaceTagItems($('catalog'), items);
+            renderTagColumns($('catalog'), items, narrowScreen.matches ? 1 : 2);
             $('catalog-status').textContent = items.length ? '' : (query ? 'Теги не найдены.' : 'Тегов пока нет.');
+        }
+
+        function highlightSuggestion(index) {
+            suggestions.children[activeSuggestion]?.setAttribute('aria-selected', 'false');
+            activeSuggestion = index;
+            const option = suggestions.children[index];
+            if (option) {
+                option.setAttribute('aria-selected', 'true');
+                tagInput.setAttribute('aria-activedescendant', option.id);
+                option.scrollIntoView({ block: 'nearest' });
+            } else {
+                tagInput.removeAttribute('aria-activedescendant');
+            }
+        }
+
+        function closeSuggestions() {
+            highlightSuggestion(-1);
+            suggestions.hidden = true;
+            tagInput.setAttribute('aria-expanded', 'false');
+        }
+
+        function selectSuggestion(tag) {
+            tagInput.value = tag;
+            tagInput.focus();
+            closeSuggestions();
+        }
+
+        function renderSuggestions() {
+            const query = normalizeQuery(tagInput.value);
+            if (!query) {
+                closeSuggestions();
+                return;
+            }
+
+            const matches = catalog.map(({ tag }) => ({ tag, name: normalizeQuery(tag) }))
+                .filter(({ tag, name }) => !myTags.includes(tag) && name.includes(query));
+            matches.sort((a, b) => Number(b.name.startsWith(query)) - Number(a.name.startsWith(query)));
+            const options = matches.slice(0, 7).map(({ tag }, index) => {
+                const option = document.createElement('li');
+                option.id = `tag-suggestion-${index}`;
+                option.dataset.tag = tag;
+                option.setAttribute('role', 'option');
+                option.setAttribute('aria-selected', 'false');
+                option.textContent = `#${tag}`;
+                option.addEventListener('click', () => selectSuggestion(tag));
+                return option;
+            });
+
+            highlightSuggestion(-1);
+            suggestions.replaceChildren(...options);
+            suggestions.hidden = !options.length;
+            tagInput.setAttribute('aria-expanded', String(Boolean(options.length)));
         }
 
         function updateControls() {
@@ -484,6 +652,37 @@
             updateControls();
         }
 
+        function makeMemberRow(member) {
+            const item = document.createElement('li');
+            if (member.is_self) {
+                item.className = 'member-self';
+                item.setAttribute('aria-current', 'true');
+            }
+
+            const avatar = document.createElement('span');
+            avatar.className = 'member-avatar';
+            avatar.setAttribute('aria-hidden', 'true');
+            const [initial] = member.name.trim().replace(/^@/, '');
+            avatar.textContent = initial?.toLocaleUpperCase('ru') || '?';
+
+            if (member.avatar_url) {
+                const photo = document.createElement('img');
+                photo.alt = '';
+                photo.loading = 'lazy';
+                photo.decoding = 'async';
+                photo.addEventListener('load', () => photo.classList.add('is-loaded'), { once: true });
+                photo.addEventListener('error', () => photo.remove(), { once: true });
+                photo.src = member.avatar_url;
+                avatar.append(photo);
+            }
+
+            const name = document.createElement('span');
+            name.className = 'member-name';
+            name.textContent = member.name;
+            item.append(avatar, name);
+            return item;
+        }
+
         async function loadMembers(tag) {
             membersRequest?.abort();
             const controller = new AbortController();
@@ -499,11 +698,7 @@
                 const members = await api(tagUrl(endpoints.members, tag), { signal: controller.signal });
                 if (controller.signal.aborted) return;
                 status.textContent = members.length ? '' : 'Пока ни у кого нет этого тега.';
-                list.replaceChildren(...members.map((member) => {
-                    const item = document.createElement('li');
-                    item.textContent = member.is_self ? `${member.name} (вы)` : member.name;
-                    return item;
-                }));
+                list.replaceChildren(...members.map(makeMemberRow));
             } catch (error) {
                 if (controller.signal.aborted) return;
                 status.classList.add('error');
@@ -518,6 +713,7 @@
             button.setAttribute('aria-controls', membersPanel.id);
             button.closest('li').append(membersPanel);
             membersPanel.hidden = false;
+            membersPanel.inert = false;
         }
 
         function closeMembers() {
@@ -526,7 +722,8 @@
             expandedButton.removeAttribute('aria-controls');
             expandedButton = null;
             membersRequest?.abort();
-            membersPanel.remove();
+            membersPanel.inert = true;
+            membersPanel.classList.remove('is-open');
         }
 
         function toggleMembers(button) {
@@ -536,6 +733,9 @@
             placeMembers(button);
             updateControls();
             loadMembers(button.dataset.tag);
+            // Учитываем закрытую высоту перед переходом после перемещения панели.
+            membersPanel.getBoundingClientRect();
+            membersPanel.classList.add('is-open');
         }
 
         async function updateTag(tag, add) {
@@ -571,10 +771,44 @@
         }
 
         search.addEventListener('input', () => { if (catalogReady) renderCatalog(); });
+        narrowScreen.addEventListener('change', () => { if (catalogReady) renderCatalog(); });
+        new ResizeObserver(() => {
+            if (!myTagsReady || getOwnColumnCount() === ownColumnCount) return;
+            renderMyTags();
+            updateControls();
+        }).observe(ownTags);
+
+        tagInput.addEventListener('input', renderSuggestions);
+        tagInput.addEventListener('focus', renderSuggestions);
+        suggestions.addEventListener('mousedown', (event) => {
+            if (event.target.closest('[role="option"]')) event.preventDefault();
+        });
+        document.addEventListener('pointerdown', (event) => {
+            if (!tagInput.parentElement.contains(event.target)) closeSuggestions();
+        });
+        tagInput.addEventListener('keydown', (event) => {
+            if (event.isComposing) return;
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                if (suggestions.hidden) renderSuggestions();
+                if (suggestions.hidden) return;
+                event.preventDefault();
+                const last = suggestions.children.length - 1;
+                const next = event.key === 'ArrowDown' ? activeSuggestion + 1 : activeSuggestion - 1;
+                highlightSuggestion(next < 0 ? last : next > last ? 0 : next);
+            } else if (event.key === 'Enter' && activeSuggestion >= 0) {
+                event.preventDefault();
+                selectSuggestion(suggestions.children[activeSuggestion].dataset.tag);
+            } else if (event.key === 'Escape' || event.key === 'Tab') {
+                if (event.key === 'Escape' && !suggestions.hidden) event.preventDefault();
+                closeSuggestions();
+            }
+        });
+
         $('retry').addEventListener('click', refreshTags);
         $('members-retry').addEventListener('click', () => loadMembers(expandedButton.dataset.tag));
         $('add-form').addEventListener('submit', async (event) => {
             event.preventDefault();
+            closeSuggestions();
             const tag = tagInput.value.trim();
             if ([...tag].length > 25) {
                 announce('Название тега должно быть не длиннее 25 символов', true);
