@@ -48,15 +48,12 @@
         button:disabled { cursor: default; opacity: 0.55; }
         :focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 3px; }
 
-        .workspace, dialog {
+        .workspace {
             min-width: 0;
             background: var(--card-bg);
             border: 1px solid var(--border-glow);
             border-radius: 20px;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 30px rgba(0, 242, 254, 0.06);
-        }
-
-        .workspace {
             backdrop-filter: blur(16px);
             animation: card-appear 0.45s ease-out both;
         }
@@ -159,13 +156,17 @@
         .search::after { top: calc(50% + 5px); left: 24px; width: 6px; height: 1.5px; background: currentColor; transform: rotate(45deg); }
 
         .list { padding: 0; margin: 0; list-style: none; }
-        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chips {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr));
+            align-items: start;
+            gap: 8px;
+        }
+
+        .chip-item { min-width: 0; }
         .chip {
-            display: flex;
-            flex: 0 0 auto;
-            width: max-content;
-            max-width: 100%;
-            min-width: 0;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 44px;
             border: 1px solid var(--border-glow);
             background-color: rgba(0, 242, 254, 0.055);
             border-radius: 12px;
@@ -174,18 +175,19 @@
         .chip-name, .chip-remove { min-height: 44px; border: 0; background: transparent; }
         .chip-name {
             min-width: 0;
-            padding: 7px 3px 7px 12px;
+            padding: 8px 0 8px 11px;
             border-radius: 11px 0 0 11px;
             text-align: left;
             color: var(--accent-cyan);
             font-size: 0.9rem;
-            font-weight: 650;
+            font-weight: 600;
+            overflow-wrap: anywhere;
         }
-        .chip-remove { flex: 0 0 36px; padding: 0; border-radius: 0 11px 11px 0; color: var(--danger); font-size: 1.125rem; }
+        .chip-name[aria-expanded="true"] { background-color: rgba(0, 242, 254, 0.1); }
+        .chip-remove { padding: 0; border-radius: 0 11px 11px 0; color: var(--danger); font-size: 1.125rem; }
         .chip-remove:hover:not(:disabled) { background: rgba(255, 85, 85, 0.14); }
-        .chip-name, .tag-row .tag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-        .catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 8px; }
         .tag-row {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto auto;
@@ -201,8 +203,8 @@
             color: var(--text-main);
         }
 
-        .tag-row:hover { border-color: rgba(0, 242, 254, 0.34); background-color: rgba(0, 242, 254, 0.08); }
-        .tag-row .tag-name { font-weight: 600; font-size: 0.94rem; }
+        .tag-row:hover, .tag-row[aria-expanded="true"] { border-color: rgba(0, 242, 254, 0.34); background-color: rgba(0, 242, 254, 0.08); }
+        .tag-row .tag-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: 0.94rem; }
         .count {
             padding: 3px 8px;
             border: 1px solid rgba(0, 242, 254, 0.12);
@@ -214,27 +216,23 @@
             font-variant-numeric: tabular-nums;
         }
         .chevron { color: var(--accent-cyan); font-size: 1.3rem; line-height: 1; }
+        .tag-row[aria-expanded="true"] .chevron { transform: rotate(90deg); }
 
-        dialog {
-            width: min(440px, calc(100% - 32px));
-            max-width: none;
-            max-height: 84vh;
-            max-height: 84dvh;
-            padding: 20px;
-            background: linear-gradient(130deg, rgba(157, 78, 221, 0.12), transparent 45%), #12161f;
-            color: var(--text-main);
+        .tag-members {
+            margin-top: 6px;
+            padding: 10px 12px;
+            border: 1px solid var(--border-glow);
+            border-radius: 12px;
+            background: rgba(0, 242, 254, 0.035);
+            font-size: 0.875rem;
+            overflow-wrap: anywhere;
         }
 
-        dialog::backdrop { background: rgba(5, 7, 10, 0.72); backdrop-filter: blur(5px); }
-        .dialog-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-        .dialog-head > div { min-width: 0; }
-        .dialog-head h2 { color: var(--accent-cyan); font-size: 1.3rem; overflow-wrap: anywhere; }
-        .close { min-width: 44px; padding: 0; font-size: 1.25rem; }
-        .members { margin-top: 12px; }
-        .members li { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); overflow-wrap: anywhere; }
+        .members-heading { margin-bottom: 4px; font-weight: 600; }
+        .members li { padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
         .members li:last-child { border-bottom: 0; }
-        .members-retry { margin-top: 8px; }
-        .dialog-action { width: 100%; margin-top: 16px; }
+        .members-retry, .members-action { width: 100%; margin-top: 8px; padding-inline: 8px; }
+        .tag-members .error { color: var(--danger); }
         .error { color: var(--danger); }
         .load-error { margin: 16px 24px 0; padding: 12px 16px; border: 1px solid rgba(255, 85, 85, 0.24); border-radius: 12px; }
         .load-error button { margin-top: 8px; }
@@ -249,25 +247,17 @@
             max-width: calc(100% - 48px);
             box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
         }
-        .dialog-notice { margin-top: 10px; }
-
         @media (max-width: 640px) {
             body { padding: 16px 12px calc(76px + env(safe-area-inset-bottom)); }
             .top-bar { padding: 14px; gap: 12px; }
             .layout { padding: 14px; }
             .own-card { padding: 12px; }
-            .chip-remove { flex-basis: 40px; }
+            .chips { grid-template-columns: repeat(auto-fill, minmax(min(100%, 116px), 1fr)); }
             .catalog-card { padding: 0; }
             .section-head, .catalog { grid-template-columns: minmax(0, 1fr); }
             .section-head { margin-bottom: 12px; }
             .load-error { margin: 14px 14px 0; }
             .page-notice { right: 12px; max-width: calc(100% - 24px); }
-            dialog {
-                width: 100%;
-                margin: auto 0 0;
-                border-radius: 20px 20px 0 0;
-                padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-            }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -317,22 +307,15 @@
                 <ul class="list catalog" id="catalog"></ul>
             </section>
         </div>
-    </main>
 
-    <dialog id="tag-dialog" aria-labelledby="dialog-title">
-        <div class="dialog-head">
-            <div>
-                <h2 id="dialog-title" class="tag-name"></h2>
-                <p class="muted">У кого есть этот тег</p>
-            </div>
-            <form method="dialog"><button class="button close" aria-label="Закрыть" autofocus>×</button></form>
+        <div class="tag-members" id="tag-members" hidden>
+            <p class="members-heading">У кого есть тег</p>
+            <p class="muted" id="members-status" role="status"></p>
+            <ul class="list members" id="members"></ul>
+            <button class="button members-retry" id="members-retry" type="button" hidden>Повторить загрузку</button>
+            <button class="button members-action" id="members-action" type="button" disabled></button>
         </div>
-        <p class="muted" id="members-status" role="status"></p>
-        <button class="button members-retry" id="members-retry" type="button" hidden>Повторить загрузку участников</button>
-        <ul class="list members" id="members"></ul>
-        <button class="button dialog-action" id="dialog-action" type="button" disabled></button>
-        <p class="notice dialog-notice" id="dialog-notice" role="status"></p>
-    </dialog>
+    </main>
     <p class="notice page-notice" id="page-notice" role="status"></p>
 
     <script>
@@ -346,7 +329,8 @@
         const $ = (id) => document.getElementById(id);
         const byName = new Intl.Collator('ru');
         const plural = new Intl.PluralRules('ru');
-        const dialog = $('tag-dialog');
+        const membersPanel = $('tag-members');
+        const membersAction = $('members-action');
         const tagInput = $('tag-name');
         const search = $('search');
         let myTags = [];
@@ -355,8 +339,7 @@
         let catalogReady = false;
         let loadingTags = false;
         let saving = false;
-        let activeTag = null;
-        let dialogOpener;
+        let expandedButton = null;
         let membersRequest;
         let noticeTimer;
 
@@ -379,12 +362,10 @@
 
         function announce(message, isError = false) {
             clearTimeout(noticeTimer);
-            $('page-notice').textContent = '';
-            $('dialog-notice').textContent = '';
-            const notice = dialog.open ? $('dialog-notice') : $('page-notice');
+            const notice = $('page-notice');
             notice.classList.toggle('error', isError);
             notice.textContent = message;
-            if (!dialog.open) noticeTimer = setTimeout(() => { notice.textContent = ''; }, 5000);
+            noticeTimer = setTimeout(() => { notice.textContent = ''; }, 5000);
         }
 
         function makeButton(className, label, action) {
@@ -396,18 +377,44 @@
             return button;
         }
 
+        function makeTagButton(className, label, tag) {
+            const button = makeButton(className, label, (event) => toggleMembers(event.currentTarget));
+            button.dataset.tag = tag;
+            button.setAttribute('aria-expanded', 'false');
+            return button;
+        }
+
+        function replaceTagItems(list, items) {
+            const previousButton = list.contains(expandedButton) ? expandedButton : null;
+            const focused = document.activeElement;
+            list.replaceChildren(...items);
+            if (!previousButton) return;
+
+            const button = [...list.querySelectorAll('button[data-tag]')]
+                .find((candidate) => candidate.dataset.tag === previousButton.dataset.tag);
+            if (!button) {
+                closeMembers();
+                return;
+            }
+            placeMembers(button);
+            if (focused === previousButton) button.focus({ preventScroll: true });
+            else if (membersPanel.contains(focused)) focused.focus({ preventScroll: true });
+        }
+
         function renderMyTags() {
             const items = myTags.map((tag) => {
                 const item = document.createElement('li');
-                item.className = 'chip';
-                const name = makeButton('chip-name tag-name', `#${tag}`, (event) => openTag(tag, event.currentTarget));
-                name.title = tag;
+                item.className = 'chip-item';
+                const chip = document.createElement('div');
+                chip.className = 'chip';
+                const name = makeTagButton('chip-name', `#${tag}`, tag);
                 const remove = makeButton('chip-remove', '×', () => updateTag(tag, false));
                 remove.setAttribute('aria-label', `Удалить тег ${tag}`);
-                item.append(name, remove);
+                chip.append(name, remove);
+                item.append(chip);
                 return item;
             });
-            $('my-tags').replaceChildren(...items);
+            replaceTagItems($('my-tags'), items);
             $('my-status').textContent = items.length ? '' : 'У вас пока нет тегов.';
         }
 
@@ -415,11 +422,10 @@
             const query = search.value.trim().replace(/^#/, '').toLocaleLowerCase('ru');
             const items = catalog.filter(({ tag }) => tag.toLocaleLowerCase('ru').includes(query)).map(({ tag, count }) => {
                 const item = document.createElement('li');
-                const row = makeButton('tag-row', '', (event) => openTag(tag, event.currentTarget));
+                const row = makeTagButton('tag-row', '', tag);
                 const name = document.createElement('span');
                 name.className = 'tag-name';
                 name.textContent = `#${tag}`;
-                name.title = tag;
                 const counter = document.createElement('span');
                 counter.className = 'count';
                 counter.textContent = `${count} ${plural.select(count) === 'few' ? 'человека' : 'человек'}`;
@@ -431,7 +437,7 @@
                 item.append(row);
                 return item;
             });
-            $('catalog').replaceChildren(...items);
+            replaceTagItems($('catalog'), items);
             $('catalog-status').textContent = items.length ? '' : (query ? 'Теги не найдены.' : 'Тегов пока нет.');
         }
 
@@ -439,12 +445,11 @@
             const disabled = saving || loadingTags || !myTagsReady;
             $('add-controls').disabled = disabled;
             document.querySelectorAll('.chip-remove').forEach((button) => { button.disabled = disabled; });
-            const isMine = myTags.includes(activeTag);
-            const action = $('dialog-action');
-            action.disabled = disabled;
-            action.textContent = isMine ? 'Удалить у себя' : 'Добавить себе';
-            action.classList.toggle('primary', !isMine);
-            action.classList.toggle('danger', isMine);
+            const isMine = myTags.includes(expandedButton?.dataset.tag);
+            membersAction.disabled = disabled;
+            membersAction.textContent = isMine ? 'Удалить у себя' : 'Добавить себе';
+            membersAction.classList.toggle('primary', !isMine);
+            membersAction.classList.toggle('danger', isMine);
         }
 
         async function refreshTags() {
@@ -507,14 +512,30 @@
             }
         }
 
-        function openTag(tag, opener) {
-            activeTag = tag;
-            dialogOpener = opener;
-            $('dialog-title').textContent = `#${tag}`;
-            $('dialog-notice').textContent = '';
+        function placeMembers(button) {
+            expandedButton = button;
+            button.setAttribute('aria-expanded', 'true');
+            button.setAttribute('aria-controls', membersPanel.id);
+            button.closest('li').append(membersPanel);
+            membersPanel.hidden = false;
+        }
+
+        function closeMembers() {
+            if (!expandedButton) return;
+            expandedButton.setAttribute('aria-expanded', 'false');
+            expandedButton.removeAttribute('aria-controls');
+            expandedButton = null;
+            membersRequest?.abort();
+            membersPanel.remove();
+        }
+
+        function toggleMembers(button) {
+            const wasExpanded = button === expandedButton;
+            closeMembers();
+            if (wasExpanded) return;
+            placeMembers(button);
             updateControls();
-            dialog.showModal();
-            loadMembers(tag);
+            loadMembers(button.dataset.tag);
         }
 
         async function updateTag(tag, add) {
@@ -534,7 +555,7 @@
                 });
                 announce(result.message);
                 await refreshTags();
-                if (activeTag !== null) loadMembers(activeTag);
+                if (expandedButton?.dataset.tag === tag) loadMembers(tag);
                 return true;
             } catch (error) {
                 announce(error.message, true);
@@ -543,14 +564,15 @@
                 updateControls();
                 if (document.activeElement === document.body) {
                     if (focused.isConnected && !focused.matches(':disabled')) focused.focus();
-                    else if (!dialog.open && myTagsReady) tagInput.focus();
+                    else if (expandedButton?.dataset.tag === tag) expandedButton.focus();
+                    else if (myTagsReady) tagInput.focus();
                 }
             }
         }
 
         search.addEventListener('input', () => { if (catalogReady) renderCatalog(); });
         $('retry').addEventListener('click', refreshTags);
-        $('members-retry').addEventListener('click', () => loadMembers(activeTag));
+        $('members-retry').addEventListener('click', () => loadMembers(expandedButton.dataset.tag));
         $('add-form').addEventListener('submit', async (event) => {
             event.preventDefault();
             const tag = tagInput.value.trim();
@@ -560,11 +582,9 @@
             }
             if (await updateTag(tag, true)) tagInput.value = '';
         });
-        $('dialog-action').addEventListener('click', () => updateTag(activeTag, !myTags.includes(activeTag)));
-        dialog.addEventListener('close', () => {
-            activeTag = null;
-            membersRequest?.abort();
-            (dialogOpener.isConnected ? dialogOpener : search).focus();
+        membersAction.addEventListener('click', () => {
+            const tag = expandedButton.dataset.tag;
+            updateTag(tag, !myTags.includes(tag));
         });
 
         refreshTags();
