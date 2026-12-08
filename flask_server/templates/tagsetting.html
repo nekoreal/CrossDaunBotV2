@@ -9,8 +9,9 @@
         :root {
             color-scheme: dark;
             --bg-primary: #0a0c10;
-            --card-bg: rgba(18, 22, 31, 0.82);
+            --card-bg: rgba(18, 22, 31, 0.78);
             --accent-cyan: #00f2fe;
+            --accent-purple: #9d4edd;
             --text-main: #f0f4f8;
             --text-muted: #9babbe;
             --border-glow: rgba(0, 242, 254, 0.18);
@@ -23,37 +24,90 @@
         body {
             margin: 0;
             min-height: 100vh;
-            background: radial-gradient(ellipse at 10% 0%, rgba(157, 78, 221, 0.19), transparent 44%),
-                        radial-gradient(ellipse at 95% 30%, rgba(0, 242, 254, 0.1), transparent 42%),
-                        var(--bg-primary);
+            padding: 52px 24px 80px;
+            background: var(--bg-primary);
             color: var(--text-main);
             font: 16px/1.5 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
         }
 
-        main { width: min(100%, 1040px); margin: 0 auto; padding: 36px 24px 80px; }
-        header { margin-bottom: 20px; }
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(ellipse 460px 380px at 19% 14%, rgba(157, 78, 221, 0.23), transparent),
+                        radial-gradient(ellipse 520px 420px at 81% 66%, rgba(0, 242, 254, 0.13), transparent);
+            pointer-events: none;
+        }
+
+        main { position: relative; width: min(100%, 912px); margin: 0 auto; }
         h1, h2, p { margin: 0; }
-        h1 { margin-top: 14px; font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.15; }
-        h2 { font-size: 1.2rem; }
+        h1 { font-size: clamp(1.4rem, 4vw, 1.9rem); line-height: 1.2; letter-spacing: 0.015em; }
+        h2 { font-size: 1.1rem; }
         button, input { font: inherit; }
         button { cursor: pointer; }
         button:disabled { cursor: default; opacity: 0.55; }
         :focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 3px; }
 
-        .layout {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-            align-items: start;
-            gap: 18px;
-        }
-
-        .card, dialog {
+        .workspace, dialog {
             min-width: 0;
-            padding: 22px;
             background: var(--card-bg);
             border: 1px solid var(--border-glow);
             border-radius: 20px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 30px rgba(0, 242, 254, 0.04);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 30px rgba(0, 242, 254, 0.06);
+        }
+
+        .workspace {
+            backdrop-filter: blur(16px);
+            animation: card-appear 0.45s ease-out both;
+        }
+
+        @keyframes card-appear {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .top-bar {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-glow);
+            border-radius: 19px 19px 0 0;
+            background: linear-gradient(110deg, rgba(0, 242, 254, 0.09), rgba(157, 78, 221, 0.12) 62%, transparent);
+        }
+
+        .layout { display: grid; gap: 18px; padding: 20px 24px 24px; }
+        .card { min-width: 0; }
+        .own-card {
+            padding: 16px;
+            border: 1px solid rgba(157, 78, 221, 0.23);
+            border-radius: 15px;
+            background: linear-gradient(115deg, rgba(157, 78, 221, 0.08), rgba(255, 255, 255, 0.025) 55%);
+        }
+        .catalog-card { padding: 0 16px; }
+
+        .section-head {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .section-head h2 { display: flex; align-items: center; gap: 10px; }
+        .section-head h2::before {
+            content: '';
+            width: 3px;
+            height: 1em;
+            border-radius: 3px;
+            background: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.35);
+        }
+        .own-card h2::before { background: var(--accent-purple); box-shadow: 0 0 10px rgba(157, 78, 221, 0.55); }
+        .card .muted:empty { display: none; }
+
+        .button, .chip, .tag-row, .field {
+            transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
         }
 
         .button {
@@ -70,10 +124,12 @@
             text-decoration: none;
         }
 
-        .button:hover:not(:disabled) { background: rgba(0, 242, 254, 0.13); }
-        .primary { background: linear-gradient(135deg, rgba(0, 242, 254, 0.17), rgba(157, 78, 221, 0.24)); }
+        .button:hover:not(:disabled) { background-color: rgba(0, 242, 254, 0.13); border-color: rgba(0, 242, 254, 0.4); }
+        .home-button { flex-shrink: 0; width: 44px; padding: 0; }
+        .home-button svg { width: 20px; height: 20px; fill: currentColor; }
+        .primary { background-image: linear-gradient(135deg, rgba(0, 242, 254, 0.13), rgba(157, 78, 221, 0.20)); }
         .danger { color: var(--danger); background: rgba(255, 85, 85, 0.08); border-color: rgba(255, 85, 85, 0.26); }
-        .button.danger:hover:not(:disabled) { background: rgba(255, 85, 85, 0.16); }
+        .button.danger:hover:not(:disabled) { background: rgba(255, 85, 85, 0.16); border-color: rgba(255, 85, 85, 0.5); }
 
         .field {
             min-width: 0;
@@ -82,54 +138,97 @@
             padding: 8px 12px;
             border: 1px solid var(--border-glow);
             border-radius: 11px;
-            background: var(--bg-primary);
+            background: rgba(10, 12, 16, 0.72);
             color: var(--text-main);
         }
 
+        .field:focus { border-color: rgba(0, 242, 254, 0.58); box-shadow: 0 0 12px rgba(0, 242, 254, 0.14); }
         .field::placeholder, .muted { color: var(--text-muted); }
-        .add-form, .search { margin: 14px 0; }
-        .add-form fieldset { display: flex; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+        .add-form fieldset { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+        .search { position: relative; }
+        .search .field { padding-inline-start: 38px; }
+        .search::before, .search::after { content: ''; position: absolute; pointer-events: none; color: var(--text-muted); }
+        .search::before {
+            top: calc(50% - 7px);
+            left: 14px;
+            width: 10px;
+            height: 10px;
+            border: 1.5px solid currentColor;
+            border-radius: 50%;
+        }
+        .search::after { top: calc(50% + 5px); left: 24px; width: 6px; height: 1.5px; background: currentColor; transform: rotate(45deg); }
+
         .list { padding: 0; margin: 0; list-style: none; }
         .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-        .chip { display: flex; max-width: 100%; border: 1px solid var(--border-glow); background: rgba(0, 242, 254, 0.06); border-radius: 12px; }
+        .chip {
+            display: flex;
+            flex: 0 0 auto;
+            width: max-content;
+            max-width: 100%;
+            min-width: 0;
+            border: 1px solid var(--border-glow);
+            background-color: rgba(0, 242, 254, 0.055);
+            border-radius: 12px;
+        }
+        .chip:hover, .chip:focus-within { background-color: rgba(0, 242, 254, 0.09); border-color: rgba(0, 242, 254, 0.33); }
         .chip-name, .chip-remove { min-height: 44px; border: 0; background: transparent; }
-        .chip-name { min-width: 0; padding: 7px 10px; text-align: left; color: var(--accent-cyan); }
-        .chip-remove { flex: 0 0 44px; color: var(--danger); border-left: 1px solid var(--border-glow); font-size: 1.2rem; }
-        .chip-name:hover, .chip-remove:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); }
-        .tag-name { overflow-wrap: anywhere; }
+        .chip-name {
+            min-width: 0;
+            padding: 7px 3px 7px 12px;
+            border-radius: 11px 0 0 11px;
+            text-align: left;
+            color: var(--accent-cyan);
+            font-size: 0.9rem;
+            font-weight: 650;
+        }
+        .chip-remove { flex: 0 0 36px; padding: 0; border-radius: 0 11px 11px 0; color: var(--danger); font-size: 1.125rem; }
+        .chip-remove:hover:not(:disabled) { background: rgba(255, 85, 85, 0.14); }
+        .chip-name, .tag-row .tag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-        .catalog { display: grid; gap: 8px; }
+        .catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
         .tag-row {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto auto;
             align-items: center;
             gap: 10px;
             width: 100%;
-            min-height: 50px;
+            min-height: 48px;
             padding: 8px 12px;
             text-align: left;
-            background: rgba(255, 255, 255, 0.035);
+            background-color: rgba(255, 255, 255, 0.033);
             border: 1px solid rgba(255, 255, 255, 0.08);
             border-radius: 12px;
             color: var(--text-main);
         }
 
-        .tag-row:hover { border-color: var(--border-glow); background: rgba(0, 242, 254, 0.08); }
-        .tag-row .tag-name { font-weight: 600; }
-        .count { white-space: nowrap; font-size: 0.85rem; color: var(--text-muted); }
+        .tag-row:hover { border-color: rgba(0, 242, 254, 0.34); background-color: rgba(0, 242, 254, 0.08); }
+        .tag-row .tag-name { font-weight: 600; font-size: 0.94rem; }
+        .count {
+            padding: 3px 8px;
+            border: 1px solid rgba(0, 242, 254, 0.12);
+            border-radius: 999px;
+            background: rgba(0, 242, 254, 0.055);
+            color: #a8c8d1;
+            white-space: nowrap;
+            font-size: 0.78rem;
+            font-variant-numeric: tabular-nums;
+        }
         .chevron { color: var(--accent-cyan); font-size: 1.3rem; line-height: 1; }
 
         dialog {
-            width: min(460px, calc(100% - 32px));
+            width: min(440px, calc(100% - 32px));
             max-width: none;
             max-height: 84vh;
             max-height: 84dvh;
-            background: #12161f;
+            padding: 20px;
+            background: linear-gradient(130deg, rgba(157, 78, 221, 0.12), transparent 45%), #12161f;
             color: var(--text-main);
         }
 
         dialog::backdrop { background: rgba(5, 7, 10, 0.72); backdrop-filter: blur(5px); }
         .dialog-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+        .dialog-head > div { min-width: 0; }
+        .dialog-head h2 { color: var(--accent-cyan); font-size: 1.3rem; overflow-wrap: anywhere; }
         .close { min-width: 44px; padding: 0; font-size: 1.25rem; }
         .members { margin-top: 12px; }
         .members li { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); overflow-wrap: anywhere; }
@@ -137,7 +236,7 @@
         .members-retry { margin-top: 8px; }
         .dialog-action { width: 100%; margin-top: 16px; }
         .error { color: var(--danger); }
-        .load-error { margin-bottom: 16px; }
+        .load-error { margin: 16px 24px 0; padding: 12px 16px; border: 1px solid rgba(255, 85, 85, 0.24); border-radius: 12px; }
         .load-error button { margin-top: 8px; }
         .notice { padding: 10px 14px; border: 1px solid var(--border-glow); border-radius: 12px; color: var(--success); background: #12161f; }
         .notice.error { color: var(--danger); border-color: rgba(255, 85, 85, 0.32); }
@@ -153,23 +252,36 @@
         .dialog-notice { margin-top: 10px; }
 
         @media (max-width: 640px) {
-            main { padding: 20px 14px calc(76px + env(safe-area-inset-bottom)); }
-            .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-            .card, dialog { padding: 16px; }
-            .page-notice { right: 14px; max-width: calc(100% - 28px); }
+            body { padding: 16px 12px calc(76px + env(safe-area-inset-bottom)); }
+            .top-bar { padding: 14px; gap: 12px; }
+            .layout { padding: 14px; }
+            .own-card { padding: 12px; }
+            .chip-remove { flex-basis: 40px; }
+            .catalog-card { padding: 0; }
+            .section-head, .catalog { grid-template-columns: minmax(0, 1fr); }
+            .section-head { margin-bottom: 12px; }
+            .load-error { margin: 14px 14px 0; }
+            .page-notice { right: 12px; max-width: calc(100% - 24px); }
             dialog {
                 width: 100%;
                 margin: auto 0 0;
                 border-radius: 20px 20px 0 0;
-                padding-bottom: calc(16px + env(safe-area-inset-bottom));
+                padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
             }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .workspace { animation: none; }
+            .button, .chip, .tag-row, .field { transition: none; }
         }
     </style>
 </head>
 <body>
-    <main>
-        <header>
-            <a class="button" href="{{ url_for('entry_telegram_bp.home') }}">← На главную</a>
+    <main class="workspace">
+        <header class="top-bar">
+            <a class="button home-button" href="{{ url_for('entry_telegram_bp.home') }}" aria-label="На главную" title="На главную">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+            </a>
             <h1>Настройка тегов</h1>
         </header>
 
@@ -179,22 +291,28 @@
         </div>
 
         <div class="layout">
-            <section class="card" aria-labelledby="my-heading">
-                <h2 id="my-heading">Мои теги</h2>
-                <form class="add-form" id="add-form">
-                    <fieldset id="add-controls" disabled>
-                        <input class="field" id="tag-name" aria-label="Название тега" placeholder="Название тега"
-                               required maxlength="50" autocomplete="off">
-                        <button class="button primary" type="submit">Добавить</button>
-                    </fieldset>
-                </form>
+            <section class="card own-card" aria-labelledby="my-heading">
+                <div class="section-head">
+                    <h2 id="my-heading">Мои теги</h2>
+                    <form class="add-form" id="add-form">
+                        <fieldset id="add-controls" disabled>
+                            <input class="field" id="tag-name" aria-label="Название тега" placeholder="Название тега"
+                                   required maxlength="50" autocomplete="off">
+                            <button class="button primary" type="submit">Добавить</button>
+                        </fieldset>
+                    </form>
+                </div>
                 <p class="muted" id="my-status" role="status">Загрузка ваших тегов…</p>
                 <ul class="list chips" id="my-tags"></ul>
             </section>
 
-            <section class="card" aria-labelledby="catalog-heading">
-                <h2 id="catalog-heading">Все теги</h2>
-                <input class="field search" id="search" type="search" aria-label="Поиск по тегам" placeholder="Поиск по тегам">
+            <section class="card catalog-card" aria-labelledby="catalog-heading">
+                <div class="section-head">
+                    <h2 id="catalog-heading">Все теги</h2>
+                    <div class="search">
+                        <input class="field" id="search" type="search" aria-label="Поиск по тегам" placeholder="Поиск по тегам">
+                    </div>
+                </div>
                 <p class="muted" id="catalog-status" role="status">Загрузка тегов…</p>
                 <ul class="list catalog" id="catalog"></ul>
             </section>
@@ -283,6 +401,7 @@
                 const item = document.createElement('li');
                 item.className = 'chip';
                 const name = makeButton('chip-name tag-name', `#${tag}`, (event) => openTag(tag, event.currentTarget));
+                name.title = tag;
                 const remove = makeButton('chip-remove', '×', () => updateTag(tag, false));
                 remove.setAttribute('aria-label', `Удалить тег ${tag}`);
                 item.append(name, remove);
@@ -300,6 +419,7 @@
                 const name = document.createElement('span');
                 name.className = 'tag-name';
                 name.textContent = `#${tag}`;
+                name.title = tag;
                 const counter = document.createElement('span');
                 counter.className = 'count';
                 counter.textContent = `${count} ${plural.select(count) === 'few' ? 'человека' : 'человек'}`;
