@@ -82,7 +82,11 @@ def get_tag_members():
         return {"message": "Тег не найден"}, 404
 
     members = [
-        {"name": _member_name(member_id), "is_self": member_id == tg_id}
+        {
+            "name": _member_name(member_id),
+            "is_self": member_id == tg_id,
+            "avatar_url": url_for("poker_bp.avatar", tg_id=member_id),
+        }
         for member_id in member_ids
     ]
     members.sort(key=lambda member: (not member["is_self"], member["name"].casefold()))

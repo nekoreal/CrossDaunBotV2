@@ -20,7 +20,7 @@
         }
 
         * { box-sizing: border-box; }
-        html { scrollbar-gutter: stable; }
+        html { scrollbar-gutter: stable; overflow-anchor: none; }
         [hidden] { display: none !important; }
         body {
             margin: 0;
@@ -150,6 +150,7 @@
             inset: calc(100% + 6px) 0 auto;
             max-height: min(248px, 42vh);
             overflow-y: auto;
+            overscroll-behavior: contain;
             padding: 5px;
             border: 1px solid var(--border-glow);
             border-radius: 12px;
@@ -376,7 +377,8 @@
                         <fieldset id="add-controls" disabled>
                             <div class="tag-picker">
                                 <input class="field" id="tag-name" aria-label="Название тега" placeholder="Название тега"
-                                       required maxlength="50" autocomplete="off" role="combobox" aria-autocomplete="list"
+                                       required maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false"
+                                       role="combobox" aria-autocomplete="list"
                                        aria-expanded="false" aria-controls="tag-suggestions">
                                 <ul class="list tag-suggestions" id="tag-suggestions" role="listbox" aria-label="Существующие теги" hidden></ul>
                             </div>
@@ -622,8 +624,12 @@
             $('my-status').textContent = myTags.length ? '' : 'У вас пока нет тегов.';
         }
 
+        function withoutTagPrefix(value) {
+            return value.trim().replace(/^#\s*/, '');
+        }
+
         function normalizeQuery(value) {
-            return value.trim().replace(/^#/, '').toLocaleLowerCase('ru');
+            return withoutTagPrefix(value).toLocaleLowerCase('ru');
         }
 
         function makeCatalogTag({ tag }) {
@@ -674,7 +680,15 @@
             if (option) {
                 option.setAttribute('aria-selected', 'true');
                 tagInput.setAttribute('aria-activedescendant', option.id);
-                option.scrollIntoView({ block: 'nearest' });
+                if (index === 0) {
+                    suggestions.scrollTop = 0;
+                } else {
+                    const top = suggestions.getBoundingClientRect().top + suggestions.clientTop;
+                    const bottom = top + suggestions.clientHeight;
+                    const rect = option.getBoundingClientRect();
+                    if (rect.top < top) suggestions.scrollTop += rect.top - top;
+                    else if (rect.bottom > bottom) suggestions.scrollTop += rect.bottom - bottom;
+                }
             } else {
                 tagInput.removeAttribute('aria-activedescendant');
             }
@@ -688,7 +702,8 @@
 
         function selectSuggestion(tag) {
             tagInput.value = tag;
-            tagInput.focus();
+            tagInput.focus({ preventScroll: true });
+            tagInput.setSelectionRange(tag.length, tag.length);
             closeSuggestions();
         }
 
@@ -699,9 +714,14 @@
                 return;
             }
 
-            const matches = (catalog ?? []).map(({ tag }) => ({ tag, name: normalizeQuery(tag) }))
-                .filter(({ tag, name }) => !isOwnTag(tag) && name.includes(query));
-            matches.sort((a, b) => Number(b.name.startsWith(query)) - Number(a.name.startsWith(query)));
+            const matches = [];
+            for (const { tag } of catalog ?? []) {
+                if (isOwnTag(tag)) continue;
+                const name = normalizeQuery(tag);
+                const index = name.indexOf(query);
+                if (index >= 0) matches.push({ tag, rank: name === query ? -1 : index });
+            }
+            matches.sort((a, b) => a.rank - b.rank);
             const options = matches.slice(0, 7).map(({ tag }, index) => {
                 const option = document.createElement('li');
                 option.id = `tag-suggestion-${index}`;
@@ -716,7 +736,19 @@
             highlightSuggestion(-1);
             suggestions.replaceChildren(...options);
             suggestions.hidden = !options.length;
+            suggestions.scrollTop = 0;
             tagInput.setAttribute('aria-expanded', String(Boolean(options.length)));
+        }
+
+        function getTagToAdd() {
+            const value = tagInput.value.trim();
+            const tags = catalog ?? [];
+            if (tags.some(({ tag }) => tag === value)) return value;
+            const name = withoutTagPrefix(value);
+            if (tags.some(({ tag }) => tag === name)) return name;
+            const query = normalizeQuery(value);
+            const matches = tags.filter(({ tag }) => normalizeQuery(tag) === query);
+            return matches.length === 1 ? matches[0].tag : name;
         }
 
         function updateControls() {
@@ -866,8 +898,12 @@
 
         function toggleMembers(button) {
             const wasExpanded = button === expandedButton;
+            const top = button.getBoundingClientRect().top;
             closeMembers();
             if (wasExpanded) return;
+            membersPanel.hidden = true;
+            const offset = button.getBoundingClientRect().top - top;
+            if (Math.abs(offset) > 0.5) window.scrollBy({ top: offset, behavior: 'instant' });
             placeMembers(button);
             updateControls();
             loadMembers(button.dataset.tag);
@@ -926,12 +962,19 @@
             updateControls();
         }).observe(ownTags);
 
-        tagInput.addEventListener('input', renderSuggestions);
+        tagInput.addEventListener('input', (event) => {
+            if (!event.isComposing) renderSuggestions();
+        });
+        tagInput.addEventListener('compositionstart', closeSuggestions);
+        tagInput.addEventListener('compositionend', renderSuggestions);
         tagInput.addEventListener('focus', renderSuggestions);
         suggestions.addEventListener('mousedown', (event) => {
             if (event.target.closest('[role="option"]')) event.preventDefault();
         });
         document.addEventListener('pointerdown', (event) => {
+            if (!tagInput.parentElement.contains(event.target)) closeSuggestions();
+        });
+        document.addEventListener('focusin', (event) => {
             if (!tagInput.parentElement.contains(event.target)) closeSuggestions();
         });
         tagInput.addEventListener('keydown', (event) => {
@@ -957,12 +1000,15 @@
         $('add-form').addEventListener('submit', async (event) => {
             event.preventDefault();
             closeSuggestions();
-            const tag = tagInput.value.trim();
+            const tag = getTagToAdd();
             if ([...tag].length > 25) {
                 announce('Название тега должно быть не длиннее 25 символов', true);
                 return;
             }
-            if (await updateTag(tag, true)) tagInput.value = '';
+            if (await updateTag(tag, true)) {
+                tagInput.value = '';
+                closeSuggestions();
+            }
         });
         membersAction.addEventListener('click', () => {
             const tag = expandedButton.dataset.tag;
