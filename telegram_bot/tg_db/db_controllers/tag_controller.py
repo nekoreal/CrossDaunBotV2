@@ -1,8 +1,10 @@
 
-from ..import session_scope
-from ..models.tg_teg import TelegramTag
-from .. models.tg_at_user_tag import UserTagAssociation
+from sqlalchemy import func
+
 from .. import session_scope
+from ..models.tg_at_user_tag import UserTagAssociation
+from ..models.tg_teg import TelegramTag
+from ..models.tg_user import TelegramUser
 
 
 def get_tag(tag_name:str, create:bool=True) -> TelegramTag|None:
@@ -23,10 +25,6 @@ def get_tag(tag_name:str, create:bool=True) -> TelegramTag|None:
                 return None
         return tag.to_dict()
 
-from sqlalchemy import func
-
-from sqlalchemy import func
-
 def get_tags_with_user_counts(session):
     results = session.query(
         TelegramTag.tag,
@@ -34,6 +32,30 @@ def get_tags_with_user_counts(session):
     ).outerjoin(UserTagAssociation, TelegramTag.id == UserTagAssociation.tag_id
     ).group_by(TelegramTag.id).all()
     return results
+
+
+def get_tag_catalog():
+    with session_scope() as session:
+        return [
+            {"tag": tag, "count": count}
+            for tag, count in get_tags_with_user_counts(session)
+        ]
+
+
+def get_tag_member_ids(tag_name):
+    with session_scope() as session:
+        members = (
+            session.query(TelegramUser.tg_id)
+            .select_from(TelegramTag)
+            .outerjoin(UserTagAssociation, TelegramTag.id == UserTagAssociation.tag_id)
+            .outerjoin(TelegramUser, UserTagAssociation.user_id == TelegramUser.id)
+            .filter(TelegramTag.tag == tag_name)
+            .all()
+        )
+        if not members:
+            return None
+        return [tg_id for (tg_id,) in members if tg_id is not None]
+
 
 def delete_unused_tags(session):
     """

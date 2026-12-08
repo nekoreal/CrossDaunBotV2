@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Настройка тегов · CrossDaun</title>
+    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg-primary: #0a0c10;
+            --card-bg: rgba(18, 22, 31, 0.82);
+            --accent-cyan: #00f2fe;
+            --text-main: #f0f4f8;
+            --text-muted: #9babbe;
+            --border-glow: rgba(0, 242, 254, 0.18);
+            --danger: #ff8b91;
+            --success: #52e6a6;
+        }
+
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(ellipse at 10% 0%, rgba(157, 78, 221, 0.19), transparent 44%),
+                        radial-gradient(ellipse at 95% 30%, rgba(0, 242, 254, 0.1), transparent 42%),
+                        var(--bg-primary);
+            color: var(--text-main);
+            font: 16px/1.5 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+        }
+
+        main { width: min(100%, 1040px); margin: 0 auto; padding: 36px 24px 80px; }
+        header { margin-bottom: 20px; }
+        h1, h2, p { margin: 0; }
+        h1 { margin-top: 14px; font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.15; }
+        h2 { font-size: 1.2rem; }
+        button, input { font: inherit; }
+        button { cursor: pointer; }
+        button:disabled { cursor: default; opacity: 0.55; }
+        :focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 3px; }
+
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+            align-items: start;
+            gap: 18px;
+        }
+
+        .card, dialog {
+            min-width: 0;
+            padding: 22px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-glow);
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 30px rgba(0, 242, 254, 0.04);
+        }
+
+        .button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            padding: 8px 14px;
+            border: 1px solid var(--border-glow);
+            border-radius: 11px;
+            background: rgba(0, 242, 254, 0.06);
+            color: var(--accent-cyan);
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .button:hover:not(:disabled) { background: rgba(0, 242, 254, 0.13); }
+        .primary { background: linear-gradient(135deg, rgba(0, 242, 254, 0.17), rgba(157, 78, 221, 0.24)); }
+        .danger { color: var(--danger); background: rgba(255, 85, 85, 0.08); border-color: rgba(255, 85, 85, 0.26); }
+        .button.danger:hover:not(:disabled) { background: rgba(255, 85, 85, 0.16); }
+
+        .field {
+            min-width: 0;
+            width: 100%;
+            min-height: 44px;
+            padding: 8px 12px;
+            border: 1px solid var(--border-glow);
+            border-radius: 11px;
+            background: var(--bg-primary);
+            color: var(--text-main);
+        }
+
+        .field::placeholder, .muted { color: var(--text-muted); }
+        .add-form, .search { margin: 14px 0; }
+        .add-form fieldset { display: flex; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+        .list { padding: 0; margin: 0; list-style: none; }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chip { display: flex; max-width: 100%; border: 1px solid var(--border-glow); background: rgba(0, 242, 254, 0.06); border-radius: 12px; }
+        .chip-name, .chip-remove { min-height: 44px; border: 0; background: transparent; }
+        .chip-name { min-width: 0; padding: 7px 10px; text-align: left; color: var(--accent-cyan); }
+        .chip-remove { flex: 0 0 44px; color: var(--danger); border-left: 1px solid var(--border-glow); font-size: 1.2rem; }
+        .chip-name:hover, .chip-remove:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); }
+        .tag-name { overflow-wrap: anywhere; }
+
+        .catalog { display: grid; gap: 8px; }
+        .tag-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            min-height: 50px;
+            padding: 8px 12px;
+            text-align: left;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            color: var(--text-main);
+        }
+
+        .tag-row:hover { border-color: var(--border-glow); background: rgba(0, 242, 254, 0.08); }
+        .tag-row .tag-name { font-weight: 600; }
+        .count { white-space: nowrap; font-size: 0.85rem; color: var(--text-muted); }
+        .chevron { color: var(--accent-cyan); font-size: 1.3rem; line-height: 1; }
+
+        dialog {
+            width: min(460px, calc(100% - 32px));
+            max-width: none;
+            max-height: 84vh;
+            max-height: 84dvh;
+            background: #12161f;
+            color: var(--text-main);
+        }
+
+        dialog::backdrop { background: rgba(5, 7, 10, 0.72); backdrop-filter: blur(5px); }
+        .dialog-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+        .close { min-width: 44px; padding: 0; font-size: 1.25rem; }
+        .members { margin-top: 12px; }
+        .members li { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); overflow-wrap: anywhere; }
+        .members li:last-child { border-bottom: 0; }
+        .members-retry { margin-top: 8px; }
+        .dialog-action { width: 100%; margin-top: 16px; }
+        .error { color: var(--danger); }
+        .load-error { margin-bottom: 16px; }
+        .load-error button { margin-top: 8px; }
+        .notice { padding: 10px 14px; border: 1px solid var(--border-glow); border-radius: 12px; color: var(--success); background: #12161f; }
+        .notice.error { color: var(--danger); border-color: rgba(255, 85, 85, 0.32); }
+        .notice:empty { display: none; }
+        .page-notice {
+            position: fixed;
+            z-index: 1;
+            right: 24px;
+            bottom: calc(16px + env(safe-area-inset-bottom));
+            max-width: calc(100% - 48px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+        }
+        .dialog-notice { margin-top: 10px; }
+
+        @media (max-width: 640px) {
+            main { padding: 20px 14px calc(76px + env(safe-area-inset-bottom)); }
+            .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+            .card, dialog { padding: 16px; }
+            .page-notice { right: 14px; max-width: calc(100% - 28px); }
+            dialog {
+                width: 100%;
+                margin: auto 0 0;
+                border-radius: 20px 20px 0 0;
+                padding-bottom: calc(16px + env(safe-area-inset-bottom));
+            }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <header>
+            <a class="button" href="{{ url_for('entry_telegram_bp.home') }}">← На главную</a>
+            <h1>Настройка тегов</h1>
+        </header>
+
+        <div class="load-error" id="load-error" hidden>
+            <p class="error" id="load-error-text" role="alert"></p>
+            <button class="button" id="retry" type="button">Повторить загрузку</button>
+        </div>
+
+        <div class="layout">
+            <section class="card" aria-labelledby="my-heading">
+                <h2 id="my-heading">Мои теги</h2>
+                <form class="add-form" id="add-form">
+                    <fieldset id="add-controls" disabled>
+                        <input class="field" id="tag-name" aria-label="Название тега" placeholder="Название тега"
+                               required maxlength="50" autocomplete="off">
+                        <button class="button primary" type="submit">Добавить</button>
+                    </fieldset>
+                </form>
+                <p class="muted" id="my-status" role="status">Загрузка ваших тегов…</p>
+                <ul class="list chips" id="my-tags"></ul>
+            </section>
+
+            <section class="card" aria-labelledby="catalog-heading">
+                <h2 id="catalog-heading">Все теги</h2>
+                <input class="field search" id="search" type="search" aria-label="Поиск по тегам" placeholder="Поиск по тегам">
+                <p class="muted" id="catalog-status" role="status">Загрузка тегов…</p>
+                <ul class="list catalog" id="catalog"></ul>
+            </section>
+        </div>
+    </main>
+
+    <dialog id="tag-dialog" aria-labelledby="dialog-title">
+        <div class="dialog-head">
+            <div>
+                <h2 id="dialog-title" class="tag-name"></h2>
+                <p class="muted">У кого есть этот тег</p>
+            </div>
+            <form method="dialog"><button class="button close" aria-label="Закрыть" autofocus>×</button></form>
+        </div>
+        <p class="muted" id="members-status" role="status"></p>
+        <button class="button members-retry" id="members-retry" type="button" hidden>Повторить загрузку участников</button>
+        <ul class="list members" id="members"></ul>
+        <button class="button dialog-action" id="dialog-action" type="button" disabled></button>
+        <p class="notice dialog-notice" id="dialog-notice" role="status"></p>
+    </dialog>
+    <p class="notice page-notice" id="page-notice" role="status"></p>
+
+    <script>
+        const endpoints = {{ {
+            'mine': url_for('tagsetting_bp.get_user_tags'),
+            'catalog': url_for('tagsetting_bp.get_tags'),
+            'members': url_for('tagsetting_bp.get_tag_members'),
+            'add': url_for('tagsetting_bp.add_tag_to_user'),
+            'remove': url_for('tagsetting_bp.delete_tag_from_user')
+        } | tojson }};
+        const $ = (id) => document.getElementById(id);
+        const byName = new Intl.Collator('ru');
+        const plural = new Intl.PluralRules('ru');
+        const dialog = $('tag-dialog');
+        const tagInput = $('tag-name');
+        const search = $('search');
+        let myTags = [];
+        let catalog = [];
+        let myTagsReady = false;
+        let catalogReady = false;
+        let loadingTags = false;
+        let saving = false;
+        let activeTag = null;
+        let dialogOpener;
+        let membersRequest;
+        let noticeTimer;
+
+        async function api(url, options) {
+            const response = await fetch(url, { cache: 'no-store', ...options }).catch(() => {
+                throw new Error('Не удалось связаться с сервером. Попробуйте ещё раз.');
+            });
+            const data = await response.json().catch(() => null);
+            if (!response.ok || data === null) {
+                throw new Error(data?.message || 'Не удалось выполнить запрос. Попробуйте ещё раз.');
+            }
+            return data;
+        }
+
+        function tagUrl(endpoint, tag) {
+            const url = new URL(endpoint, location.href);
+            url.searchParams.set('tag', tag);
+            return url;
+        }
+
+        function announce(message, isError = false) {
+            clearTimeout(noticeTimer);
+            $('page-notice').textContent = '';
+            $('dialog-notice').textContent = '';
+            const notice = dialog.open ? $('dialog-notice') : $('page-notice');
+            notice.classList.toggle('error', isError);
+            notice.textContent = message;
+            if (!dialog.open) noticeTimer = setTimeout(() => { notice.textContent = ''; }, 5000);
+        }
+
+        function makeButton(className, label, action) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = className;
+            button.textContent = label;
+            button.addEventListener('click', action);
+            return button;
+        }
+
+        function renderMyTags() {
+            const items = myTags.map((tag) => {
+                const item = document.createElement('li');
+                item.className = 'chip';
+                const name = makeButton('chip-name tag-name', `#${tag}`, (event) => openTag(tag, event.currentTarget));
+                const remove = makeButton('chip-remove', '×', () => updateTag(tag, false));
+                remove.setAttribute('aria-label', `Удалить тег ${tag}`);
+                item.append(name, remove);
+                return item;
+            });
+            $('my-tags').replaceChildren(...items);
+            $('my-status').textContent = items.length ? '' : 'У вас пока нет тегов.';
+        }
+
+        function renderCatalog() {
+            const query = search.value.trim().replace(/^#/, '').toLocaleLowerCase('ru');
+            const items = catalog.filter(({ tag }) => tag.toLocaleLowerCase('ru').includes(query)).map(({ tag, count }) => {
+                const item = document.createElement('li');
+                const row = makeButton('tag-row', '', (event) => openTag(tag, event.currentTarget));
+                const name = document.createElement('span');
+                name.className = 'tag-name';
+                name.textContent = `#${tag}`;
+                const counter = document.createElement('span');
+                counter.className = 'count';
+                counter.textContent = `${count} ${plural.select(count) === 'few' ? 'человека' : 'человек'}`;
+                const chevron = document.createElement('span');
+                chevron.className = 'chevron';
+                chevron.textContent = '›';
+                chevron.setAttribute('aria-hidden', 'true');
+                row.append(name, counter, chevron);
+                item.append(row);
+                return item;
+            });
+            $('catalog').replaceChildren(...items);
+            $('catalog-status').textContent = items.length ? '' : (query ? 'Теги не найдены.' : 'Тегов пока нет.');
+        }
+
+        function updateControls() {
+            const disabled = saving || loadingTags || !myTagsReady;
+            $('add-controls').disabled = disabled;
+            document.querySelectorAll('.chip-remove').forEach((button) => { button.disabled = disabled; });
+            const isMine = myTags.includes(activeTag);
+            const action = $('dialog-action');
+            action.disabled = disabled;
+            action.textContent = isMine ? 'Удалить у себя' : 'Добавить себе';
+            action.classList.toggle('primary', !isMine);
+            action.classList.toggle('danger', isMine);
+        }
+
+        async function refreshTags() {
+            if (loadingTags) return;
+            loadingTags = true;
+            $('load-error').hidden = true;
+            updateControls();
+            const [mine, all] = await Promise.allSettled([api(endpoints.mine), api(endpoints.catalog)]);
+
+            myTagsReady = mine.status === 'fulfilled';
+            if (myTagsReady) {
+                myTags = mine.value.sort(byName.compare);
+                renderMyTags();
+            } else {
+                $('my-status').textContent = 'Не удалось загрузить ваши теги.';
+            }
+
+            if (all.status === 'fulfilled') {
+                catalogReady = true;
+                catalog = all.value.sort((a, b) => b.count - a.count || byName.compare(a.tag, b.tag));
+                renderCatalog();
+            } else {
+                $('catalog-status').textContent = 'Не удалось загрузить каталог тегов.';
+            }
+
+            const failed = [mine, all].find((result) => result.status === 'rejected');
+            if (failed) {
+                $('load-error-text').textContent = failed.reason.message;
+                $('load-error').hidden = false;
+            }
+            loadingTags = false;
+            updateControls();
+        }
+
+        async function loadMembers(tag) {
+            membersRequest?.abort();
+            const controller = new AbortController();
+            membersRequest = controller;
+            const list = $('members');
+            const status = $('members-status');
+            const retry = $('members-retry');
+            retry.hidden = true;
+            list.replaceChildren();
+            status.classList.remove('error');
+            status.textContent = 'Загрузка участников…';
+            try {
+                const members = await api(tagUrl(endpoints.members, tag), { signal: controller.signal });
+                if (controller.signal.aborted) return;
+                status.textContent = members.length ? '' : 'Пока ни у кого нет этого тега.';
+                list.replaceChildren(...members.map((member) => {
+                    const item = document.createElement('li');
+                    item.textContent = member.is_self ? `${member.name} (вы)` : member.name;
+                    return item;
+                }));
+            } catch (error) {
+                if (controller.signal.aborted) return;
+                status.classList.add('error');
+                status.textContent = error.message;
+                retry.hidden = false;
+            }
+        }
+
+        function openTag(tag, opener) {
+            activeTag = tag;
+            dialogOpener = opener;
+            $('dialog-title').textContent = `#${tag}`;
+            $('dialog-notice').textContent = '';
+            updateControls();
+            dialog.showModal();
+            loadMembers(tag);
+        }
+
+        async function updateTag(tag, add) {
+            if (saving || loadingTags || !myTagsReady) return;
+            if (!tag) {
+                announce('Укажите название тега', true);
+                return;
+            }
+            const focused = document.activeElement;
+            saving = true;
+            updateControls();
+            try {
+                const result = await api(add ? endpoints.add : endpoints.remove, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tag })
+                });
+                announce(result.message);
+                await refreshTags();
+                if (activeTag !== null) loadMembers(activeTag);
+                return true;
+            } catch (error) {
+                announce(error.message, true);
+            } finally {
+                saving = false;
+                updateControls();
+                if (document.activeElement === document.body) {
+                    if (focused.isConnected && !focused.matches(':disabled')) focused.focus();
+                    else if (!dialog.open && myTagsReady) tagInput.focus();
+                }
+            }
+        }
+
+        search.addEventListener('input', () => { if (catalogReady) renderCatalog(); });
+        $('retry').addEventListener('click', refreshTags);
+        $('members-retry').addEventListener('click', () => loadMembers(activeTag));
+        $('add-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const tag = tagInput.value.trim();
+            if ([...tag].length > 25) {
+                announce('Название тега должно быть не длиннее 25 символов', true);
+                return;
+            }
+            if (await updateTag(tag, true)) tagInput.value = '';
+        });
+        $('dialog-action').addEventListener('click', () => updateTag(activeTag, !myTags.includes(activeTag)));
+        dialog.addEventListener('close', () => {
+            activeTag = null;
+            membersRequest?.abort();
+            (dialogOpener.isConnected ? dialogOpener : search).focus();
+        });
+
+        refreshTags();
+    </script>
+</body>
+</html>
