@@ -402,17 +402,19 @@
             </section>
         </div>
 
-        <div class="tag-members" id="tag-members" hidden inert>
-            <div class="members-body">
-                <div class="members-content">
-                    <p class="members-heading">У кого есть тег</p>
-                    <p class="muted" id="members-status" role="status"></p>
-                    <div class="members-list"><ul class="list members" id="members"></ul></div>
-                    <button class="button members-retry" id="members-retry" type="button" hidden>Повторить загрузку</button>
-                    <button class="button members-action" id="members-action" type="button" disabled></button>
+        <template id="members-template">
+            <div class="tag-members" inert>
+                <div class="members-body">
+                    <div class="members-content">
+                        <p class="members-heading">У кого есть тег</p>
+                        <p class="muted members-status" role="status"></p>
+                        <div class="members-list"><ul class="list members"></ul></div>
+                        <button class="button members-retry" type="button" hidden>Повторить загрузку</button>
+                        <button class="button members-action" type="button" disabled></button>
+                    </div>
                 </div>
             </div>
-        </div>
+        </template>
     </main>
     <ul class="list leaving-items" id="leaving-items" aria-hidden="true" inert></ul>
     <p class="notice page-notice" id="page-notice" role="status"></p>
@@ -428,8 +430,8 @@
         const $ = (id) => document.getElementById(id);
         const byName = new Intl.Collator('ru');
         const plural = new Intl.PluralRules('ru');
-        const membersPanel = $('tag-members');
-        const membersAction = $('members-action');
+        const membersTemplate = $('members-template');
+        const memberPanels = new Map();
         const tagInput = $('tag-name');
         const suggestions = $('tag-suggestions');
         const search = $('search');
@@ -445,8 +447,7 @@
         let myTagsReady = false;
         let loadingTags = false;
         let saving = false;
-        let expandedButton = null;
-        let membersRequest;
+        let nextPanelId = 0;
         let noticeTimer;
 
         async function api(url, options) {
@@ -590,9 +591,12 @@
             itemsByColumn.forEach((items, index) => setListItems(columns[index], items));
             columns.slice(columnCount).forEach((column) => column.remove());
 
-            if (expandedButton && !expandedButton.isConnected) {
-                closeMembers();
-            }
+            memberPanels.forEach((state, button) => {
+                if (!button.isConnected) {
+                    state.request?.abort();
+                    memberPanels.delete(button);
+                }
+            });
             if (focused !== document.body && focused.isConnected && document.activeElement === document.body) {
                 focused.focus({ preventScroll: true });
             }
@@ -755,11 +759,13 @@
             const disabled = saving || loadingTags || !myTagsReady;
             $('add-controls').disabled = disabled;
             ownTags.querySelectorAll('.chip-remove').forEach((button) => { button.disabled = disabled; });
-            const isMine = isOwnTag(expandedButton?.dataset.tag);
-            membersAction.disabled = disabled;
-            membersAction.textContent = isMine ? 'Удалить у себя' : 'Добавить себе';
-            membersAction.classList.toggle('primary', !isMine);
-            membersAction.classList.toggle('danger', isMine);
+            memberPanels.forEach(({ action }, button) => {
+                const isMine = isOwnTag(button.dataset.tag);
+                action.disabled = disabled;
+                action.textContent = isMine ? 'Удалить у себя' : 'Добавить себе';
+                action.classList.toggle('primary', !isMine);
+                action.classList.toggle('danger', isMine);
+            });
         }
 
         async function refreshTags() {
@@ -831,13 +837,11 @@
             return item;
         }
 
-        async function loadMembers(tag, keepVisible = false) {
-            membersRequest?.abort();
+        async function loadMembers(state, keepVisible = false) {
+            const { button, list, status, retry, action } = state;
+            state.request?.abort();
             const controller = new AbortController();
-            membersRequest = controller;
-            const list = $('members');
-            const status = $('members-status');
-            const retry = $('members-retry');
+            state.request = controller;
             retry.hidden = true;
             status.classList.remove('error');
             if (!keepVisible) {
@@ -845,7 +849,7 @@
                 status.textContent = 'Загрузка участников…';
             }
             try {
-                const members = await api(tagUrl(endpoints.members, tag), { signal: controller.signal });
+                const members = await api(tagUrl(endpoints.members, button.dataset.tag), { signal: controller.signal });
                 if (controller.signal.aborted) return;
                 const update = () => {
                     status.textContent = members.length ? '' : 'Пока ни у кого нет этого тега.';
@@ -862,10 +866,10 @@
                 };
                 if (keepVisible) {
                     const rowsBelow = [];
-                    for (let row = expandedButton.closest('li').nextElementSibling; row; row = row.nextElementSibling) {
+                    for (let row = button.closest('li').nextElementSibling; row; row = row.nextElementSibling) {
                         rowsBelow.push(row);
                     }
-                    animateListChange(() => [...list.children, membersAction, ...rowsBelow], update);
+                    animateListChange(() => [...list.children, action, ...rowsBelow], update);
                 } else {
                     update();
                 }
@@ -874,42 +878,50 @@
                 status.classList.add('error');
                 status.textContent = error.message;
                 retry.hidden = false;
+            } finally {
+                if (state.request === controller) state.request = null;
             }
         }
 
-        function placeMembers(button) {
-            expandedButton = button;
-            button.setAttribute('aria-expanded', 'true');
-            button.setAttribute('aria-controls', membersPanel.id);
-            button.closest('li').append(membersPanel);
-            membersPanel.hidden = false;
-            membersPanel.inert = false;
-        }
-
-        function closeMembers() {
-            if (!expandedButton) return;
-            expandedButton.setAttribute('aria-expanded', 'false');
-            expandedButton.removeAttribute('aria-controls');
-            expandedButton = null;
-            membersRequest?.abort();
-            membersPanel.inert = true;
-            membersPanel.classList.remove('is-open');
+        function createMembersPanel(button) {
+            const panel = membersTemplate.content.firstElementChild.cloneNode(true);
+            panel.id = `tag-members-${++nextPanelId}`;
+            const state = {
+                button,
+                panel,
+                list: panel.querySelector('.members'),
+                status: panel.querySelector('.members-status'),
+                retry: panel.querySelector('.members-retry'),
+                action: panel.querySelector('.members-action'),
+                request: null
+            };
+            state.retry.addEventListener('click', () => loadMembers(state, state.list.childElementCount > 0));
+            state.action.addEventListener('click', () => {
+                const tag = button.dataset.tag;
+                updateTag(tag, !isOwnTag(tag));
+            });
+            button.closest('li').append(panel);
+            button.setAttribute('aria-controls', panel.id);
+            memberPanels.set(button, state);
+            return state;
         }
 
         function toggleMembers(button) {
-            const wasExpanded = button === expandedButton;
-            const top = button.getBoundingClientRect().top;
-            closeMembers();
-            if (wasExpanded) return;
-            membersPanel.hidden = true;
-            const offset = button.getBoundingClientRect().top - top;
-            if (Math.abs(offset) > 0.5) window.scrollBy({ top: offset, behavior: 'instant' });
-            placeMembers(button);
+            const state = memberPanels.get(button) ?? createMembersPanel(button);
+            const open = state.panel.inert;
+            button.setAttribute('aria-expanded', String(open));
+            state.panel.inert = !open;
+            if (!open) {
+                state.request?.abort();
+                state.panel.classList.remove('is-open');
+                return;
+            }
+
             updateControls();
-            loadMembers(button.dataset.tag);
-            // Учитываем закрытую высоту перед переходом после перемещения панели.
-            membersPanel.getBoundingClientRect();
-            membersPanel.classList.add('is-open');
+            loadMembers(state);
+            // Применяем закрытую высоту перед началом анимации.
+            state.panel.getBoundingClientRect();
+            state.panel.classList.add('is-open');
         }
 
         async function updateTag(tag, add) {
@@ -919,6 +931,7 @@
                 return;
             }
             const focused = document.activeElement;
+            const trigger = focused.closest('.tag-column > li')?.querySelector('button[data-tag]');
             const chip = focused.closest('.chip-item');
             const neighbor = chip?.nextElementSibling ?? chip?.previousElementSibling;
             saving = true;
@@ -931,7 +944,9 @@
                 });
                 announce(result.message);
                 await refreshTags();
-                if (expandedButton?.dataset.tag === tag) loadMembers(tag, true);
+                memberPanels.forEach((state, button) => {
+                    if (button.dataset.tag === tag && !state.panel.inert) loadMembers(state, true);
+                });
                 return true;
             } catch (error) {
                 announce(error.message, true);
@@ -939,10 +954,10 @@
                 saving = false;
                 updateControls();
                 if (document.activeElement === document.body) {
-                    if (focused !== document.body && focused.isConnected && !focused.matches(':disabled')) {
+                    if (focused !== document.body && focused.isConnected && !focused.matches(':disabled') && !focused.closest('[inert]')) {
                         focused.focus({ preventScroll: true });
-                    } else if (expandedButton?.dataset.tag === tag) {
-                        expandedButton.focus({ preventScroll: true });
+                    } else if (trigger?.isConnected) {
+                        trigger.focus({ preventScroll: true });
                     } else if (neighbor?.isConnected) {
                         neighbor.querySelector('.chip-name').focus({ preventScroll: true });
                     } else if (myTagsReady) {
@@ -996,7 +1011,6 @@
         });
 
         $('retry').addEventListener('click', refreshTags);
-        $('members-retry').addEventListener('click', () => loadMembers(expandedButton.dataset.tag, $('members').childElementCount > 0));
         $('add-form').addEventListener('submit', async (event) => {
             event.preventDefault();
             closeSuggestions();
@@ -1009,10 +1023,6 @@
                 tagInput.value = '';
                 closeSuggestions();
             }
-        });
-        membersAction.addEventListener('click', () => {
-            const tag = expandedButton.dataset.tag;
-            updateTag(tag, !isOwnTag(tag));
         });
 
         refreshTags();
