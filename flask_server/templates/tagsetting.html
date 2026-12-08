@@ -240,7 +240,19 @@
         }
 
         .tag-row:hover, .tag-row[aria-expanded="true"] { border-color: rgba(0, 242, 254, 0.34); background-color: rgba(0, 242, 254, 0.08); }
+        .tag-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
         .tag-row .tag-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: 0.94rem; }
+        .tag-owned {
+            padding: 2px 7px;
+            border: 1px solid rgba(215, 173, 255, 0.32);
+            border-radius: 999px;
+            background: rgba(157, 78, 221, 0.14);
+            color: #d7adff;
+            white-space: nowrap;
+            font-size: 0.75rem;
+            font-weight: 600;
+            animation: reveal 0.2s ease-out both;
+        }
         .count {
             padding: 3px 8px;
             border: 1px solid rgba(0, 242, 254, 0.12);
@@ -350,7 +362,7 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
-            .workspace, .list.tag-suggestions, .members:not(:empty), .notice:not(:empty) { animation: none; }
+            .workspace, .list.tag-suggestions, .members:not(:empty), .notice:not(:empty), .tag-owned { animation: none; }
             .button, .chip, .tag-row, .field, .tag-members, .members-list, .chevron, .member-avatar img { transition: none; }
         }
     </style>
@@ -639,16 +651,23 @@
         function makeCatalogTag({ tag }) {
             const item = document.createElement('li');
             const row = makeTagButton('tag-row', '', tag);
+            const label = document.createElement('span');
+            label.className = 'tag-label';
             const name = document.createElement('span');
             name.className = 'tag-name';
             name.textContent = `#${tag}`;
+            const owned = document.createElement('span');
+            owned.className = 'tag-owned';
+            owned.textContent = 'У вас';
+            owned.hidden = true;
+            label.append(name, owned);
             const counter = document.createElement('span');
             counter.className = 'count';
             const chevron = document.createElement('span');
             chevron.className = 'chevron';
             chevron.textContent = '›';
             chevron.setAttribute('aria-hidden', 'true');
-            row.append(name, counter, chevron);
+            row.append(label, counter, chevron);
             item.append(row);
             return item;
         }
@@ -668,12 +687,20 @@
             }
         }
 
+        function updateCatalogOwnership() {
+            const owned = new Set((myTags ?? []).map(({ tag }) => tag));
+            catalogList.querySelectorAll('.tag-row').forEach((row) => {
+                row.querySelector('.tag-owned').hidden = !owned.has(row.dataset.tag);
+            });
+        }
+
         function renderCatalog() {
             const query = normalizeQuery(search.value);
             const tags = query
                 ? catalog.filter(({ tag }) => normalizeQuery(tag).includes(query)).map((entry, position) => ({ ...entry, position }))
                 : catalog;
             renderTagColumns(catalogList, tags, narrowScreen.matches ? 1 : 2, makeCatalogTag);
+            updateCatalogOwnership();
             $('catalog-status').textContent = tags.length ? '' : (query ? 'Теги не найдены.' : 'Тегов пока нет.');
         }
 
@@ -788,6 +815,7 @@
                     renderCatalog();
                 } else {
                     $('catalog-status').textContent = 'Не удалось загрузить каталог тегов.';
+                    updateCatalogOwnership();
                 }
 
                 const failed = [mine, all].find((result) => result.status === 'rejected');
