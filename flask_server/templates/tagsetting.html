@@ -1,437 +1,464 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Настройка тегов · CrossDaun</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Настройка тегов</title>
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <style>
         :root {
             color-scheme: dark;
             --bg-primary: #0a0c10;
-            --card-bg: rgba(18, 22, 31, 0.78);
+            --card-bg: rgba(18, 22, 31, 0.75);
             --accent-cyan: #00f2fe;
-            --accent-purple: #9d4edd;
             --text-main: #f0f4f8;
-            --text-muted: #9babbe;
-            --border-glow: rgba(0, 242, 254, 0.18);
-            --danger: #ff8b91;
-            --success: #52e6a6;
+            --text-muted: #8a99ad;
+            --border-glow: rgba(0, 242, 254, 0.15);
+            --cyan: 0 242 254;
+            --purple: 157 78 221;
+            --danger: 255 85 85;
+            --surface: #12161f;
+            --field: #0e131b;
+            --radius: 14px;
         }
 
-        * { box-sizing: border-box; }
-        html { scrollbar-gutter: stable; overflow-anchor: none; }
+        *, *::before, *::after { box-sizing: border-box; }
         [hidden] { display: none !important; }
+        html { scrollbar-gutter: stable; overflow-anchor: none; }
         body {
             margin: 0;
             min-height: 100vh;
-            padding: 52px 24px 80px;
-            background: var(--bg-primary);
+            padding: 32px 16px 76px;
             color: var(--text-main);
-            font: 16px/1.5 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            background: var(--bg-primary);
+            font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
         }
-
         body::before {
             content: '';
             position: fixed;
             inset: 0;
-            background: radial-gradient(ellipse 460px 380px at 19% 14%, rgba(157, 78, 221, 0.23), transparent),
-                        radial-gradient(ellipse 520px 420px at 81% 66%, rgba(0, 242, 254, 0.13), transparent);
+            z-index: -1;
+            background: radial-gradient(ellipse 500px 430px at 16% 12%, rgb(var(--purple) / .23), transparent),
+                        radial-gradient(ellipse 540px 430px at 83% 72%, rgb(var(--cyan) / .12), transparent);
             pointer-events: none;
         }
-
-        main { position: relative; width: min(100%, 912px); margin: 0 auto; }
-        h1, h2, p { margin: 0; }
-        h1 { font-size: clamp(1.4rem, 4vw, 1.9rem); line-height: 1.2; letter-spacing: 0.015em; }
-        h2 { font-size: 1.1rem; }
         button, input { font: inherit; }
         button { cursor: pointer; }
-        button:disabled { cursor: default; opacity: 0.55; }
-        :focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 3px; }
+        button:focus-visible, a:focus-visible, input:focus-visible {
+            outline: 2px solid var(--accent-cyan);
+            outline-offset: 3px;
+        }
+        h1, h2, p { margin: 0; }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            clip-path: inset(50%);
+            overflow: hidden;
+            white-space: nowrap;
+        }
 
         .workspace {
-            min-width: 0;
+            max-width: 650px;
+            margin: auto;
             background: var(--card-bg);
             border: 1px solid var(--border-glow);
             border-radius: 20px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 30px rgba(0, 242, 254, 0.06);
-            backdrop-filter: blur(16px);
-            animation: card-appear 0.45s ease-out both;
+            box-shadow: 0 24px 70px #0008, 0 0 32px rgb(var(--cyan) / .055);
+            animation: enter .32s ease-out both;
         }
-
-        @keyframes card-appear {
-            from { opacity: 0; transform: translateY(12px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
         .top-bar {
             display: flex;
             align-items: center;
             gap: 14px;
-            padding: 20px 24px;
+            padding: 16px 22px;
             border-bottom: 1px solid var(--border-glow);
             border-radius: 19px 19px 0 0;
-            background: linear-gradient(110deg, rgba(0, 242, 254, 0.09), rgba(157, 78, 221, 0.12) 62%, transparent);
+            background: linear-gradient(110deg, rgb(var(--cyan) / .07), rgb(var(--purple) / .11) 65%, transparent);
         }
+        .top-bar h1 { font-size: clamp(1.05rem, 3.8vw, 1.28rem); font-weight: 650; letter-spacing: -.02em; }
+        .refresh { width: 38px; margin-inline-start: auto; padding: 0; }
+        .content { display: grid; gap: 20px; padding: 20px; }
 
-        .layout { display: grid; gap: 18px; padding: 20px 24px 24px; }
-        .card { min-width: 0; }
-        .own-card {
-            padding: 16px;
-            border: 1px solid rgba(157, 78, 221, 0.23);
-            border-radius: 15px;
-            background: linear-gradient(115deg, rgba(157, 78, 221, 0.08), rgba(255, 255, 255, 0.025) 55%);
+        .icon {
+            display: inline-grid;
+            position: relative;
+            flex: 0 0 18px;
+            place-items: center;
+            width: 18px;
+            height: 18px;
         }
-        .catalog-card { padding: 0 16px; }
-
-        .section-head {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 14px;
-        }
-
-        .section-head h2 { display: flex; align-items: center; gap: 10px; }
-        .section-head h2::before {
-            content: '';
-            width: 3px;
-            height: 1em;
-            border-radius: 3px;
-            background: var(--accent-cyan);
-            box-shadow: 0 0 10px rgba(0, 242, 254, 0.35);
-        }
-        .own-card h2::before { background: var(--accent-purple); box-shadow: 0 0 10px rgba(157, 78, 221, 0.55); }
-        .card .muted:empty { display: none; }
-
-        .button, .chip, .tag-row, .field {
-            transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
-        }
+        .icon::before, .icon::after { position: absolute; }
+        .i-hash { font-size: 22px; font-weight: 500; line-height: 17px; }
+        .i-person::before, .i-people::before { content: ''; width: 6px; height: 6px; top: 1px; border: 1.5px solid; border-radius: 50%; }
+        .i-person::after, .i-people::after { content: ''; width: 12px; height: 7px; bottom: 1px; border: 1.5px solid; border-bottom: 0; border-radius: 6px 6px 0 0; }
+        .i-people::before, .i-people::after { left: 3px; box-shadow: 5px 0 0 -1px var(--surface), 6px 0 0 -1px currentColor; }
+        .i-people::after { left: 0; }
+        .i-search::before { content: ''; width: 12px; height: 12px; top: 1px; left: 1px; border: 1.5px solid; border-radius: 50%; }
+        .i-search::after { content: ''; width: 7px; height: 1.5px; background: currentColor; bottom: 3px; right: 0; transform: rotate(45deg); }
+        .i-plus::before, .i-plus::after, .i-close::before, .i-close::after { content: ''; width: 12px; height: 1.5px; border-radius: 2px; background: currentColor; }
+        .i-plus::after { transform: rotate(90deg); }
+        .i-close::before { transform: rotate(45deg); }
+        .i-close::after { transform: rotate(-45deg); }
+        .i-check::before { content: ''; width: 11px; height: 6px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: translateY(-1px) rotate(-45deg); }
+        .i-chevron::before { content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .18s ease; }
+        [aria-expanded="true"] > .i-chevron::before { transform: translateY(-2px) rotate(45deg); }
 
         .button {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-height: 44px;
-            padding: 8px 14px;
+            gap: 7px;
+            min-height: 38px;
+            padding: 0 11px;
             border: 1px solid var(--border-glow);
-            border-radius: 11px;
-            background: rgba(0, 242, 254, 0.06);
+            border-radius: 9px;
             color: var(--accent-cyan);
+            background: var(--field);
+            font-size: .86rem;
             font-weight: 600;
             text-decoration: none;
+            transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease;
         }
-
-        .button:hover:not(:disabled) { background-color: rgba(0, 242, 254, 0.13); border-color: rgba(0, 242, 254, 0.4); }
-        .home-button { flex-shrink: 0; width: 44px; padding: 0; }
-        .home-button svg { width: 20px; height: 20px; fill: currentColor; }
-        .primary { background-image: linear-gradient(135deg, rgba(0, 242, 254, 0.13), rgba(157, 78, 221, 0.20)); }
-        .danger { color: var(--danger); background: rgba(255, 85, 85, 0.08); border-color: rgba(255, 85, 85, 0.26); }
-        .button.danger:hover:not(:disabled) { background: rgba(255, 85, 85, 0.16); border-color: rgba(255, 85, 85, 0.5); }
-
-        .field {
-            min-width: 0;
-            width: 100%;
-            min-height: 44px;
-            padding: 8px 12px;
-            border: 1px solid var(--border-glow);
-            border-radius: 11px;
-            background: rgba(10, 12, 16, 0.72);
-            color: var(--text-main);
+        @media (hover: hover) {
+            .button:hover { transform: translateY(-1px); }
         }
-
-        .field:focus { border-color: rgba(0, 242, 254, 0.58); box-shadow: 0 0 12px rgba(0, 242, 254, 0.14); }
-        .field::placeholder, .muted { color: var(--text-muted); }
-        .add-form fieldset { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
-        .tag-picker { position: relative; min-width: 0; }
-        .list.tag-suggestions {
-            position: absolute;
-            z-index: 2;
-            inset: calc(100% + 6px) 0 auto;
-            max-height: min(248px, 42vh);
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            padding: 5px;
-            border: 1px solid var(--border-glow);
-            border-radius: 12px;
-            background: #151c26;
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-            animation: reveal 0.18s ease-out both;
-        }
-
-        .tag-suggestions li {
-            min-height: 36px;
-            padding: 8px 10px;
-            border-radius: 7px;
-            color: var(--text-main);
-            cursor: pointer;
-            font-size: 0.9rem;
-            overflow-wrap: anywhere;
-        }
-
-        .tag-suggestions li:hover, .tag-suggestions li[aria-selected="true"] {
-            background: rgba(0, 242, 254, 0.1);
-            color: var(--accent-cyan);
-        }
-
-        .search { position: relative; }
-        .search .field { padding-inline-start: 38px; }
-        .search::before, .search::after { content: ''; position: absolute; pointer-events: none; color: var(--text-muted); }
-        .search::before {
-            top: calc(50% - 7px);
-            left: 14px;
-            width: 10px;
-            height: 10px;
-            border: 1.5px solid currentColor;
-            border-radius: 50%;
-        }
-        .search::after { top: calc(50% + 5px); left: 24px; width: 6px; height: 1.5px; background: currentColor; transform: rotate(45deg); }
-
-        .list { padding: 0; margin: 0; list-style: none; }
-        .chips, .catalog, .tag-column {
-            display: grid;
-            align-items: start;
-            gap: 8px;
-        }
-        .chips {
-            --chip-min-width: 152px;
-            grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--chip-min-width)), 1fr));
-        }
-
-        .chip-item { min-width: 0; }
-        .chip {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) 44px;
-            border: 1px solid var(--border-glow);
-            background-color: rgba(0, 242, 254, 0.055);
-            border-radius: 12px;
-        }
-        .chip:hover, .chip:focus-within { background-color: rgba(0, 242, 254, 0.09); border-color: rgba(0, 242, 254, 0.33); }
-        .chip-name, .chip-remove { min-height: 44px; border: 0; background: transparent; }
-        .chip-name {
-            min-width: 0;
-            padding: 8px 0 8px 11px;
-            border-radius: 11px 0 0 11px;
-            text-align: left;
-            color: var(--accent-cyan);
-            font-size: 0.9rem;
-            font-weight: 600;
-            overflow-wrap: anywhere;
-        }
-        .chip-name[aria-expanded="true"] { background-color: rgba(0, 242, 254, 0.1); }
-        .chip-remove { padding: 0; border-radius: 0 11px 11px 0; color: var(--danger); font-size: 1.125rem; }
-        .chip-remove:hover:not(:disabled) { background: rgba(255, 85, 85, 0.14); }
-
-        .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .tag-column { min-width: 0; }
-        .tag-row {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) auto auto;
+        .button:active { transform: scale(.97); }
+        .button:disabled, .chip-remove:disabled { opacity: .55; cursor: default; transform: none; }
+        .button:hover { background-color: rgb(var(--cyan) / .12); border-color: rgb(var(--cyan) / .38); }
+        .btn-home {
+            display: inline-flex;
             align-items: center;
-            gap: 10px;
-            width: 100%;
-            min-height: 48px;
-            padding: 8px 12px;
-            text-align: left;
-            background-color: rgba(255, 255, 255, 0.033);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 12px;
-            color: var(--text-main);
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--accent-cyan);
+            border: 1px solid rgba(0, 242, 254, 0.3);
+            border-radius: 10px;
+            text-decoration: none;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            flex-shrink: 0;
         }
+        .btn-home:hover {
+            background: rgba(0, 242, 254, 0.15);
+            border-color: rgba(0, 242, 254, 0.6);
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.3);
+            color: #fff;
+        }
+        .btn-home svg { width: 18px; height: 18px; fill: currentColor; }
+        .primary {
+            border-color: rgb(var(--cyan) / .25);
+            background-color: rgb(var(--cyan) / .05);
+            background-image: linear-gradient(135deg, rgb(var(--cyan) / .07), rgb(var(--purple) / .13));
+        }
+        .primary:hover { border-color: rgb(var(--cyan) / .55); box-shadow: 0 0 14px rgb(var(--cyan) / .14); }
+        .remove { color: #ff9a9a; background-color: rgb(var(--danger) / .055); border-color: rgb(var(--danger) / .25); }
+        .remove:hover { background-color: rgb(var(--danger) / .12); border-color: rgb(var(--danger) / .5); }
 
-        .tag-row:hover, .tag-row[aria-expanded="true"] { border-color: rgba(0, 242, 254, 0.34); background-color: rgba(0, 242, 254, 0.08); }
-        .tag-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-        .tag-row .tag-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: 0.94rem; }
-        .tag-owned {
-            padding: 2px 7px;
-            border: 1px solid rgba(215, 173, 255, 0.32);
-            border-radius: 999px;
-            background: rgba(157, 78, 221, 0.14);
-            color: #d7adff;
-            white-space: nowrap;
-            font-size: 0.75rem;
-            font-weight: 600;
-            animation: reveal 0.2s ease-out both;
-        }
-        .count {
-            padding: 3px 8px;
-            border: 1px solid rgba(0, 242, 254, 0.12);
-            border-radius: 999px;
-            background: rgba(0, 242, 254, 0.055);
-            color: #a8c8d1;
-            white-space: nowrap;
-            font-size: 0.78rem;
-            font-variant-numeric: tabular-nums;
-        }
-        .chevron { color: var(--accent-cyan); font-size: 1.3rem; line-height: 1; transition: transform 0.22s ease; }
-        .tag-row[aria-expanded="true"] .chevron { transform: rotate(90deg); }
-
-        .tag-members {
+        .profile {
             display: grid;
-            grid-template-rows: 0fr;
-            opacity: 0;
-            transition: grid-template-rows 0.26s cubic-bezier(0.2, 0.75, 0.25, 1), opacity 0.2s ease;
+            justify-items: center;
+            gap: 12px;
+            min-width: 0;
+            padding: 22px 18px;
+            border: 1px solid rgb(var(--purple) / .26);
+            border-radius: var(--radius);
+            background: radial-gradient(ellipse at 50% 0, rgb(var(--purple) / .15), transparent 75%), var(--surface);
         }
-        .tag-members.is-open { grid-template-rows: 1fr; opacity: 1; }
-        .members-body { min-height: 0; overflow: hidden; }
-        .members-content {
-            margin-top: 6px;
-            padding: 10px 12px;
+        .avatar {
+            display: inline-grid;
+            position: relative;
+            flex: 0 0 auto;
+            place-items: center;
+            width: var(--avatar-size, 64px);
+            height: var(--avatar-size, 64px);
+            border: 1px solid var(--avatar-line, rgb(var(--cyan) / .45));
+            border-radius: 50%;
+            overflow: hidden;
+            background: var(--avatar-bg, rgb(var(--cyan) / .12));
+            color: var(--avatar-text, #a5faff);
+            font-size: var(--avatar-font, 1.15rem);
+            font-weight: 650;
+            letter-spacing: .03em;
+        }
+        .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .16s ease; }
+        .avatar img.loaded { opacity: 1; }
+        .avatar[data-tone="violet"] { --avatar-bg: rgb(var(--purple) / .2); --avatar-line: rgb(var(--purple) / .55); --avatar-text: #e4caff; }
+        .profile-name { min-width: 0; font-size: .96rem; font-weight: 650; overflow-wrap: anywhere; }
+        .profile > .avatar { margin-bottom: -5px; }
+        .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: min(100%, 360px); min-width: 0; }
+        .chip {
+            display: inline-grid;
+            grid-template-columns: minmax(0, max-content);
+            align-items: stretch;
+            flex: 0 0 auto;
+            width: max-content;
+            max-width: 100%;
+            min-width: 0;
             border: 1px solid var(--border-glow);
-            border-radius: 12px;
-            background: rgba(0, 242, 254, 0.035);
-            font-size: 0.875rem;
-            overflow-wrap: anywhere;
+            border-radius: 8px;
+            background: rgb(var(--cyan) / .045);
+            color: var(--text-main);
+            transition: background-color .18s ease, border-color .18s ease;
         }
+        .chip-editable { grid-template-columns: minmax(0, max-content) 34px; }
+        .chip:hover { background: rgb(var(--cyan) / .085); }
+        .chip.shared { color: var(--accent-cyan); background: rgb(var(--cyan) / .12); border-color: rgb(var(--cyan) / .32); }
+        .chip.shared:hover { background: rgb(var(--cyan) / .18); }
+        .chip button { min-width: 0; min-height: 34px; padding: 4px 8px; border: 0; border-radius: 7px; background: transparent; color: inherit; font-size: .81rem; }
+        .chip-label { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chip-label.long { white-space: normal; overflow-wrap: anywhere; }
+        .chip .chip-remove { display: grid; place-content: center; padding: 0; color: #ff9a9a; }
+        .chip .chip-remove:hover { background: rgb(var(--danger) / .14); }
 
-        .members-heading { margin-bottom: 4px; font-weight: 600; }
-        .members-list { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.22s ease-out; }
-        .members-list:has(li) { grid-template-rows: 1fr; }
-        .members { min-height: 0; overflow: hidden; }
-        .members:not(:empty) { animation: reveal 0.2s ease-out both; }
-        .member-row {
+        .tag-form { position: relative; z-index: 1; width: 100%; margin-top: 6px; }
+        .field-group {
             display: flex;
             align-items: center;
-            gap: 8px;
-            padding: 5px 0;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            color: #86deff;
-            font-size: 0.875rem;
+            gap: 7px;
+            min-width: 0;
+            min-height: 46px;
+            padding: 3px 4px 3px 11px;
+            border: 1px solid var(--border-glow);
+            border-radius: 10px;
+            background: var(--field);
+            color: var(--text-muted);
+            transition: border-color .18s ease, box-shadow .18s ease;
         }
-        .member-self { color: #d7adff; font-weight: 600; }
-        .members li:last-child { border-bottom: 0; }
-        .member-avatar {
-            position: relative;
-            display: grid;
-            place-items: center;
-            flex: 0 0 28px;
-            height: 28px;
-            overflow: hidden;
-            border: 1px solid rgba(134, 222, 255, 0.26);
-            border-radius: 50%;
-            background: rgba(0, 242, 254, 0.08);
-            font-size: 0.75rem;
-            font-weight: 600;
-        }
-        .member-self .member-avatar { border-color: rgba(215, 173, 255, 0.42); background: rgba(157, 78, 221, 0.16); }
-        .member-avatar img {
-            position: absolute;
-            inset: 0;
+        .field-group:focus-within { border-color: rgb(var(--cyan) / .55); box-shadow: 0 0 12px rgb(var(--cyan) / .12); }
+        .field-group input {
+            flex: 1 1 0;
             width: 100%;
-            height: 100%;
-            object-fit: cover;
-            opacity: 0;
-            transition: opacity 0.16s ease-out;
+            min-width: 0;
+            min-height: 36px;
+            padding: 0 2px;
+            border: 0;
+            outline: none;
+            color: var(--text-main);
+            background: transparent;
         }
-        .member-avatar img.is-loaded { opacity: 1; }
-        .member-name { min-width: 0; }
-        .members-retry, .members-action { width: 100%; margin-top: 8px; padding-inline: 8px; }
-        .tag-members .error { color: var(--danger); }
-        .error { color: var(--danger); }
-        .load-error { margin: 16px 24px 0; padding: 12px 16px; border: 1px solid rgba(255, 85, 85, 0.24); border-radius: 12px; }
-        .load-error button { margin-top: 8px; }
-        .notice { padding: 10px 14px; border: 1px solid var(--border-glow); border-radius: 12px; color: var(--success); background: #12161f; }
-        .notice.error { color: var(--danger); border-color: rgba(255, 85, 85, 0.32); }
-        .notice:empty { display: none; }
-        .notice:not(:empty) { animation: reveal 0.2s ease-out both; }
-        @keyframes reveal {
-            from { opacity: 0; transform: translateY(-4px); }
-            to { opacity: 1; transform: translateY(0); }
+        .field-group input::placeholder { color: var(--text-muted); }
+        .field-group input:focus-visible { outline: none; }
+        .field-group input::-webkit-search-cancel-button { display: none; }
+        .field-clear { display: grid; flex: 0 0 34px; place-items: center; width: 34px; height: 36px; border: 0; border-radius: 7px; background: none; color: var(--text-muted); }
+        .field-clear:hover { color: var(--text-main); background: rgb(var(--cyan) / .12); }
+        .tag-form .primary { min-height: 36px; gap: 5px; }
+        .suggestions {
+            position: absolute;
+            z-index: 3;
+            inset: auto 0 calc(100% + 6px);
+            max-height: min(230px, 33dvh);
+            overflow: auto;
+            overscroll-behavior: contain;
+            margin: 0;
+            padding: 5px;
+            list-style: none;
+            border: 1px solid rgb(var(--cyan) / .3);
+            border-radius: 12px;
+            background: var(--surface);
+            box-shadow: 0 14px 36px #0a0c12b0;
+            animation: enter .18s ease-out both;
         }
-        .page-notice {
-            position: fixed;
-            z-index: 2;
-            right: 24px;
-            bottom: calc(16px + env(safe-area-inset-bottom));
-            max-width: calc(100% - 48px);
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+        .suggestion {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 9px;
+            min-height: 38px;
+            padding: 4px 9px;
+            border-radius: 7px;
+            cursor: pointer;
+            overflow-wrap: anywhere;
         }
-        .leaving-items { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-        .leaving-items > li { position: absolute; list-style: none; pointer-events: none; }
-        @media (max-width: 640px) {
-            body { padding: 16px 12px calc(76px + env(safe-area-inset-bottom)); }
-            .top-bar { padding: 14px; gap: 12px; }
-            .layout { padding: 14px; }
-            .own-card { padding: 12px; }
-            .chips { --chip-min-width: 116px; }
-            .catalog-card { padding: 0; }
-            .section-head, .catalog { grid-template-columns: minmax(0, 1fr); }
-            .section-head { margin-bottom: 12px; }
-            .load-error { margin: 14px 14px 0; }
-            .page-notice { right: 12px; max-width: calc(100% - 24px); }
-        }
+        .suggestion:hover, .suggestion[aria-selected="true"] { background: rgb(var(--cyan) / .11); color: var(--accent-cyan); }
+        .suggestion > .i-hash { color: var(--accent-cyan); }
 
+        .directory { display: grid; gap: 12px; min-width: 0; }
+        .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; }
+        .modes { display: flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--border-glow); border-radius: 10px; background: var(--field); }
+        .modes .button { width: 37px; min-height: 36px; padding: 0; border-color: transparent; color: var(--text-muted); }
+        .modes .button[aria-pressed="true"] { border-color: rgb(var(--cyan) / .32); background: rgb(var(--cyan) / .1); color: var(--accent-cyan); }
+        .catalog, .people { display: grid; gap: 9px; min-width: 0; animation: enter .23s ease-out both; }
+        .tag-card { min-width: 0; border: 1px solid var(--border-glow); border-radius: 12px; background: var(--surface); }
+        .tag-header { display: grid; grid-template-columns: minmax(0, 1fr) var(--action-width, 140px); align-items: center; gap: 5px 8px; padding: 5px; }
+        .tag-toggle {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto auto;
+            align-items: center;
+            gap: 8px;
+            min-height: 42px;
+            min-width: 0;
+            padding: 4px 7px;
+            border: 0;
+            border-radius: 7px;
+            color: var(--text-main);
+            background: transparent;
+            text-align: left;
+        }
+        .tag-toggle:hover { background: rgb(var(--cyan) / .07); }
+        .tag-toggle > .i-hash { color: var(--accent-cyan); }
+        .tag-name { min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+        .tag-toggle > .i-chevron { width: 13px; color: var(--text-muted); }
+        .count { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); white-space: nowrap; font-size: .84rem; font-variant-numeric: tabular-nums; }
+        .tag-action { min-width: 0; }
+        .tag-details { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s cubic-bezier(.2, .75, .25, 1), opacity .22s ease; }
+        .tag-details.is-open { grid-template-rows: 1fr; opacity: 1; }
+        .tag-details-inner { min-height: 0; overflow: hidden; }
+        .members { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-top: 1px solid var(--border-glow); }
+        .member {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 33px;
+            max-width: 100%;
+            padding: 3px 7px 3px 4px;
+            border: 1px solid var(--border-glow);
+            border-radius: 7px;
+            color: #c8eff6;
+            background: #17242c;
+            text-align: left;
+            font-size: .82rem;
+            overflow-wrap: anywhere;
+            transition: background-color .18s ease, border-color .18s ease;
+        }
+        .member:hover { background: #20363f; border-color: rgb(var(--cyan) / .34); }
+        .member.self { color: #d7adff; border-color: rgb(var(--purple) / .36); }
+        .member .avatar { --avatar-size: 22px; --avatar-font: .56rem; }
+        .people .chips { width: min(100%, 260px); }
+        .shared-legend { display: flex; align-items: center; gap: 7px; margin-top: 1px; color: var(--text-muted); font-size: .79rem; }
+        .shared-legend::before { content: ''; width: 10px; height: 10px; border: 1px solid rgb(var(--cyan) / .38); border-radius: 50%; background: rgb(var(--cyan) / .19); }
+        .empty { padding: 8px; color: var(--text-muted); font-size: .88rem; }
+        .directory-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text-muted); font-size: .88rem; }
+        .directory-status:has(p:empty) { display: none; }
+        .directory-status.error, .members .error { color: #ff9a9a; }
+        .members .button, .directory-status .button { min-height: 34px; }
+        .leaving { position: fixed; z-index: 4; pointer-events: none; }
+
+        .notice {
+            position: fixed;
+            z-index: 5;
+            top: calc(12px + env(safe-area-inset-top));
+            inset-inline: 16px;
+            width: max-content;
+            max-width: calc(100% - 32px);
+            margin-inline: auto;
+            padding: 10px 14px;
+            border: 1px solid var(--border-glow);
+            border-radius: 10px;
+            background: var(--surface);
+            color: var(--accent-cyan);
+            box-shadow: 0 8px 26px #0a0b0fb0;
+            text-align: center;
+            overflow-wrap: anywhere;
+            pointer-events: none;
+        }
+        .notice:empty { display: none; }
+        .notice:not(:empty) { animation: notice-enter .2s ease-out both; }
+        .notice.error { border-color: rgb(var(--danger) / .45); color: #ff9a9a; }
+        @keyframes enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+        @keyframes notice-enter { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+        @media (max-width: 520px) {
+            body { padding: 12px 9px 65px; }
+            .workspace { border-radius: 15px; }
+            .top-bar { padding: 10px 13px; border-radius: 14px 14px 0 0; }
+            .content { gap: 14px; padding: 11px; }
+            .profile { padding: 17px 11px; }
+            .tag-header { --action-width: 134px; }
+            .tag-action { gap: 4px; padding-inline: 8px; }
+            .tag-toggle { gap: 5px; padding-inline: 4px; font-size: .9rem; }
+        }
+        @media (max-width: 360px) {
+            .tag-header { --action-width: 112px; }
+            .tag-toggle > .i-chevron { display: none; }
+            .tag-toggle { grid-template-columns: auto minmax(0, 1fr) auto; }
+            .tag-action .icon { display: none; }
+        }
         @media (prefers-reduced-motion: reduce) {
-            .workspace, .list.tag-suggestions, .members:not(:empty), .notice:not(:empty), .tag-owned { animation: none; }
-            .button, .chip, .tag-row, .field, .tag-members, .members-list, .chevron, .member-avatar img { transition: none; }
+            *, *::before, *::after { animation: none !important; transition: none !important; }
         }
     </style>
 </head>
 <body>
-    <main class="workspace">
+    <main class="workspace" id="top">
         <header class="top-bar">
-            <a class="button home-button" href="{{ url_for('entry_telegram_bp.home') }}" aria-label="На главную" title="На главную">
+            <a class="btn-home" href="{{ url_for('entry_telegram_bp.home') }}" title="На главную" aria-label="На главную">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
             </a>
             <h1>Настройка тегов</h1>
+            <button class="button refresh" id="refresh" type="button" aria-label="Обновить данные" title="Обновить данные">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 12a8 8 0 1 1-2.34-5.66L20 9"/>
+                    <path d="M20 4v5h-5"/>
+                </svg>
+            </button>
         </header>
-
-        <div class="load-error" id="load-error" hidden>
-            <p class="error" id="load-error-text" role="alert"></p>
-            <button class="button" id="retry" type="button">Повторить загрузку</button>
-        </div>
-
-        <div class="layout">
-            <section class="card own-card" aria-labelledby="my-heading">
-                <div class="section-head">
-                    <h2 id="my-heading">Мои теги</h2>
-                    <form class="add-form" id="add-form">
-                        <fieldset id="add-controls" disabled>
-                            <div class="tag-picker">
-                                <input class="field" id="tag-name" aria-label="Название тега" placeholder="Название тега"
-                                       required maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false"
-                                       role="combobox" aria-autocomplete="list"
-                                       aria-expanded="false" aria-controls="tag-suggestions">
-                                <ul class="list tag-suggestions" id="tag-suggestions" role="listbox" aria-label="Существующие теги" hidden></ul>
-                            </div>
-                            <button class="button primary" type="submit">Добавить</button>
-                        </fieldset>
-                    </form>
-                </div>
-                <p class="muted" id="my-status" role="status">Загрузка ваших тегов…</p>
-                <div class="chips" id="my-tags"></div>
+        <div class="content">
+            <section class="profile" aria-labelledby="own-title">
+                <h2 id="own-title" class="sr-only">Мои теги</h2>
+                <div id="own-avatar" class="avatar" aria-hidden="true"></div>
+                <p class="profile-name" id="own-name"></p>
+                <div class="chips" id="own-tags"></div>
+                <form class="tag-form" id="tag-form">
+                    <ul class="suggestions" id="suggestions" role="listbox" aria-label="Существующие теги" hidden></ul>
+                    <div class="field-group">
+                        <span class="icon i-hash" aria-hidden="true">#</span>
+                        <input id="tag-input" placeholder="Название тега" aria-label="Название тега" role="combobox" disabled
+                               aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions"
+                               required maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false">
+                        <button class="field-clear" id="clear-tag" type="button" aria-label="Очистить название тега" hidden><span class="icon i-close" aria-hidden="true"></span></button>
+                        <button class="button primary" id="add-tag" type="submit" disabled><span class="icon i-plus" aria-hidden="true"></span>Добавить</button>
+                    </div>
+                </form>
             </section>
 
-            <section class="card catalog-card" aria-labelledby="catalog-heading">
-                <div class="section-head">
-                    <h2 id="catalog-heading">Все теги</h2>
-                    <div class="search">
-                        <input class="field" id="search" type="search" aria-label="Поиск по тегам" placeholder="Поиск по тегам">
+            <section class="directory" aria-label="Каталог">
+                <div class="toolbar">
+                    <div class="field-group">
+                        <span class="icon i-search" aria-hidden="true"></span>
+                        <input type="search" id="search" placeholder="Поиск по тегам" aria-label="Поиск по тегам" autocomplete="off" spellcheck="false">
+                        <button class="field-clear" id="clear-search" type="button" aria-label="Очистить поиск" hidden><span class="icon i-close" aria-hidden="true"></span></button>
+                    </div>
+                    <div class="modes" role="group" aria-label="Режим просмотра">
+                        <button class="button" id="tags-mode" type="button" aria-pressed="true" aria-controls="catalog" aria-label="Теги" title="Теги"><span class="icon i-hash" aria-hidden="true">#</span></button>
+                        <button class="button" id="people-mode" type="button" aria-pressed="false" aria-controls="people" aria-label="Участники" title="Участники"><span class="icon i-person" aria-hidden="true"></span></button>
                     </div>
                 </div>
-                <p class="muted" id="catalog-status" role="status">Загрузка тегов…</p>
+                <div class="directory-status" id="directory-status">
+                    <p id="directory-message" role="status">Загрузка тегов…</p>
+                    <button class="button" id="retry-directory" type="button" hidden>Повторить</button>
+                </div>
                 <div class="catalog" id="catalog"></div>
+                <div class="people" id="people" hidden></div>
             </section>
         </div>
-
-        <template id="members-template">
-            <div class="tag-members" inert>
-                <div class="members-body">
-                    <div class="members-content">
-                        <p class="members-heading">У кого есть тег</p>
-                        <p class="muted members-status" role="status"></p>
-                        <div class="members-list"><ul class="list members"></ul></div>
-                        <button class="button members-retry" type="button" hidden>Повторить загрузку</button>
-                        <button class="button members-action" type="button" disabled></button>
-                    </div>
-                </div>
-            </div>
-        </template>
     </main>
-    <ul class="list leaving-items" id="leaving-items" aria-hidden="true" inert></ul>
-    <p class="notice page-notice" id="page-notice" role="status"></p>
+    <div class="notice" role="status" id="notice"></div>
 
+    <template id="tag-card">
+        <article class="tag-card">
+            <div class="tag-header">
+                <button class="tag-toggle" type="button">
+                    <span class="icon i-hash" aria-hidden="true">#</span>
+                    <span class="tag-name"></span>
+                    <span class="count"><span class="icon i-people" aria-hidden="true"></span><span class="member-count"></span></span>
+                    <span class="icon i-chevron" aria-hidden="true"></span>
+                </button>
+                <button class="button tag-action" type="button"></button>
+            </div>
+            <div class="tag-details"><div class="tag-details-inner"><div class="members"></div></div></div>
+        </article>
+    </template>
     <script>
+        {% set user = session.get('user') or {} %}
+        {% set real_name = (user.get('first_name', '') ~ ' ' ~ user.get('last_name', '')) | trim %}
+        const me = {{ {
+            'name': ('@' ~ user.username) if user.get('username') else (real_name or 'Ваш профиль'),
+            'avatar_url': url_for('poker_bp.avatar', tg_id=user.get('id', 0) | int),
+            'is_self': true
+        } | tojson }};
         const endpoints = {{ {
             'mine': url_for('tagsetting_bp.get_user_tags'),
             'catalog': url_for('tagsetting_bp.get_tags'),
@@ -440,619 +467,688 @@
             'remove': url_for('tagsetting_bp.delete_tag_from_user')
         } | tojson }};
         const $ = (id) => document.getElementById(id);
-        const byName = new Intl.Collator('ru');
-        const plural = new Intl.PluralRules('ru');
-        const membersTemplate = $('members-template');
-        const memberPanels = new Map();
-        const tagInput = $('tag-name');
-        const suggestions = $('tag-suggestions');
+        const collator = new Intl.Collator('ru');
+        const normalize = (value) => value.trim().replace(/^#\s*/, '').toLocaleLowerCase('ru');
+        const memberKey = (person) => person.avatar_url || person.name;
+        const openTags = new Set();
+        const tagCards = new Map();
+        const ownChips = new Map();
+        const memberLists = new Map();
+        const peopleCards = new Map();
+        const visibleTags = new Set();
+        const filters = { tags: '', people: '' };
+        const form = $('tag-form');
+        const input = $('tag-input');
         const search = $('search');
-        const ownTags = $('my-tags');
-        const catalogList = $('catalog');
-        const leavingItems = $('leaving-items');
-        const narrowScreen = matchMedia('(max-width: 640px)');
+        const suggestions = $('suggestions');
+        const catalog = $('catalog');
+        const profiles = $('people');
+        const refresh = $('refresh');
         const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-        let myTags = null;
-        let catalog = null;
-        let ownColumnCount = 0;
-        let activeSuggestion = -1;
-        let myTagsReady = false;
-        let loadingTags = false;
+        const memberObserver = new IntersectionObserver((entries) => {
+            entries.forEach(({ target, isIntersecting }) => {
+                if (isIntersecting && target.isConnected) visibleTags.add(target.dataset.tag);
+                else visibleTags.delete(target.dataset.tag);
+            });
+            scheduleMembers();
+        }, { rootMargin: '220px 0px' });
+        let ownTags = new Set();
+        let tagCounts = new Map();
+        let ownLoaded = false;
+        let catalogLoaded = false;
+        let loading = false;
         let saving = false;
+        let memberRequests = 0;
+        let loadError = '';
+        let mode = 'tags';
+        let selectedPerson = null;
         let nextPanelId = 0;
+        let selectedSuggestion = -1;
         let noticeTimer;
 
         async function api(url, options) {
             const response = await fetch(url, { cache: 'no-store', ...options }).catch(() => {
-                throw new Error('Не удалось связаться с сервером. Попробуйте ещё раз.');
+                throw new Error('Не удалось связаться с сервером.');
             });
             const data = await response.json().catch(() => null);
             if (!response.ok || data === null) {
-                throw new Error(data?.message || 'Не удалось выполнить запрос. Попробуйте ещё раз.');
+                throw new Error(data?.message || 'Не удалось выполнить запрос.');
             }
             return data;
         }
 
-        function tagUrl(endpoint, tag) {
-            const url = new URL(endpoint, location.href);
-            url.searchParams.set('tag', tag);
-            return url;
+        function element(type, className, text) {
+            const node = document.createElement(type);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
         }
 
-        function announce(message, isError = false) {
-            clearTimeout(noticeTimer);
-            const notice = $('page-notice');
-            notice.classList.toggle('error', isError);
-            notice.textContent = message;
-            noticeTimer = setTimeout(() => { notice.textContent = ''; }, 5000);
+        function icon(name, text) {
+            const node = element('span', `icon i-${name}`, text);
+            node.setAttribute('aria-hidden', 'true');
+            return node;
         }
 
-        function makeButton(className, label, action) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = className;
-            button.textContent = label;
-            button.addEventListener('click', action);
-            return button;
+        function button(className, text, click) {
+            const node = element('button', className, text);
+            node.type = 'button';
+            node.addEventListener('click', click);
+            return node;
         }
 
-        function makeTagButton(className, label, tag) {
-            const button = makeButton(className, label, (event) => toggleMembers(event.currentTarget));
-            button.dataset.tag = tag;
-            button.setAttribute('aria-expanded', 'false');
-            return button;
+        function setAvatar(avatar, person) {
+            const names = person.name.replace(/^@/, '').trim().split(/\s+/);
+            const initials = names.length > 1 ? names.slice(0, 2).map((name) => [...name][0]) : [...names[0]].slice(0, 2);
+            avatar.textContent = initials.join('').toLocaleUpperCase('ru') || '?';
+            avatar.dataset.tone = person.is_self ? 'violet' : 'blue';
+            avatar.setAttribute('aria-hidden', 'true');
+            if (person.avatar_url) {
+                const photo = document.createElement('img');
+                photo.alt = '';
+                photo.loading = 'lazy';
+                photo.decoding = 'async';
+                photo.addEventListener('load', () => photo.classList.add('loaded'), { once: true });
+                photo.addEventListener('error', () => photo.remove(), { once: true });
+                photo.src = person.avatar_url;
+                avatar.append(photo);
+            }
+            return avatar;
         }
 
-        function setListItems(list, items) {
+        function setItems(container, items) {
             const wanted = new Set(items);
-            [...list.children].forEach((item) => { if (!wanted.has(item)) item.remove(); });
+            for (const child of [...container.children]) {
+                if (!wanted.has(child)) child.remove();
+            }
             items.forEach((item, index) => {
-                const current = list.children[index];
-                if (current !== item) list.insertBefore(item, current ?? null);
+                if (container.children[index] !== item) container.insertBefore(item, container.children[index] ?? null);
             });
         }
 
-        function animateListChange(getItems, update) {
-            if (reducedMotion.matches) {
-                update();
+        function setAnimatedItems(container, items) {
+            const previous = [...container.children];
+            if (previous.length === items.length && previous.every((item, index) => items[index] === item)) return;
+            if (reducedMotion.matches || !container.isConnected || container.closest('[inert]')) {
+                setItems(container, items);
                 return;
             }
 
-            const previous = new Map([...getItems()].map((item) => [item, item.getBoundingClientRect()]));
-            // Сохраняем видимые позиции до остановки незавершённых анимаций.
-            previous.forEach((_, item) => item.getAnimations().forEach((animation) => animation.cancel()));
-            update();
-            const current = new Map([...getItems()].map((item) => [item, item.getBoundingClientRect()]));
-            const options = { duration: 260, easing: 'cubic-bezier(0.2, 0.75, 0.25, 1)' };
+            const positions = new Map(previous.map((item) => [item, item.getBoundingClientRect()]));
+            previous.forEach((item) => item.getAnimations().forEach((animation) => animation.cancel()));
+            setItems(container, items);
 
-            current.forEach((rect, item) => {
-                const before = previous.get(item);
-                if (!isVisible(rect) && (!before || !isVisible(before))) return;
-                if (!before) {
-                    item.animate([{ opacity: 0, transform: 'translateY(8px) scale(0.97)' }, { opacity: 1, transform: 'none' }], options);
-                    return;
-                }
-                const x = before.left - rect.left;
-                const y = before.top - rect.top;
-                if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) {
-                    item.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], options);
+            const options = { duration: 230, easing: 'cubic-bezier(.2, .75, .25, 1)' };
+            const targetPositions = items.map((item) => item.getBoundingClientRect());
+            items.forEach((item, index) => {
+                const rect = targetPositions[index];
+                if (!rect.height || rect.bottom < 0 || rect.top > innerHeight) return;
+                const start = positions.get(item);
+                if (!start) {
+                    item.animate([{ opacity: 0, transform: 'translateY(4px) scale(.96)' }, { opacity: 1, transform: 'none' }], options);
+                } else {
+                    const x = start.left - rect.left;
+                    const y = start.top - rect.top;
+                    if (Math.abs(x) > .5 || Math.abs(y) > .5) {
+                        item.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], options);
+                    }
                 }
             });
 
-            previous.forEach((rect, item) => {
-                if (current.has(item) || !isVisible(rect)) return;
-                const copy = item.cloneNode(true);
-                copy.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
-                copy.style.left = `${rect.left}px`;
-                copy.style.top = `${rect.top}px`;
-                copy.style.width = `${rect.width}px`;
-                leavingItems.append(copy);
-                const animation = copy.animate([
-                    { opacity: 1, transform: 'none' },
-                    { opacity: 0, transform: 'translateY(-5px) scale(0.96)' },
-                ], { ...options, duration: 200 });
-                animation.finished.then(() => copy.remove(), () => copy.remove());
+            positions.forEach((rect, item) => {
+                if (item.parentElement === container || !rect.height || rect.bottom < 0 || rect.top > innerHeight) return;
+                const ghost = item.cloneNode(true);
+                ghost.classList.add('leaving');
+                ghost.inert = true;
+                Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+                document.body.append(ghost);
+                const leave = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-3px) scale(.95)' }], options);
+                leave.onfinish = () => ghost.remove();
             });
         }
 
-        function isVisible(rect) {
-            return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
+        function announce(message, error = false) {
+            const notice = $('notice');
+            clearTimeout(noticeTimer);
+            notice.classList.toggle('error', error);
+            notice.textContent = message;
+            noticeTimer = setTimeout(() => { notice.textContent = ''; }, 3300);
         }
 
-        function reconcileTagOrder(previous, incoming, compare) {
-            if (previous === null) {
-                return incoming.sort(compare).map((entry, position) => ({ ...entry, position }));
+        function showTag(tag) {
+            openTags.add(tag);
+            filters.tags = tag;
+            setMode('tags');
+        }
+
+        function showPerson(person) {
+            selectedPerson = memberKey(person);
+            filters.people = person.name;
+            setMode('people');
+        }
+
+        function memberState(tag) {
+            if (!memberLists.has(tag)) {
+                const empty = tagCounts.get(tag) === 0;
+                memberLists.set(tag, { data: empty ? [] : null, dirty: !empty, error: '', loading: false, revision: 0 });
             }
+            return memberLists.get(tag);
+        }
 
-            const byTag = new Map(incoming.map((entry) => [entry.tag, entry]));
-            const ordered = [];
-            previous.forEach(({ tag, position }) => {
-                if (!byTag.has(tag)) return;
-                ordered.push({ ...byTag.get(tag), position });
-                byTag.delete(tag);
+        function invalidateMembers(tag) {
+            const state = memberLists.get(tag);
+            if (!state) return;
+            state.revision++;
+            state.error = '';
+            state.dirty = tagCounts.get(tag) !== 0;
+            if (!state.dirty) state.data = [];
+        }
+
+        function scheduleMembers() {
+            if (!catalogLoaded || loading || saving) return;
+            const candidates = mode === 'people' ? tagCounts.keys() : visibleTags;
+            for (const tag of candidates) {
+                if (memberRequests >= 3) break;
+                if (!tagCounts.has(tag) || (mode === 'tags' && !openTags.has(tag))) continue;
+                const state = memberState(tag);
+                if (state.dirty && !state.loading && !state.error) loadMembers(tag, state);
+            }
+        }
+
+        async function loadMembers(tag, state) {
+            const revision = state.revision;
+            state.loading = true;
+            memberRequests++;
+            const url = new URL(endpoints.members, location.href);
+            url.searchParams.set('tag', tag);
+            try {
+                const members = await api(url);
+                if (state.revision === revision) {
+                    state.data = members;
+                    state.dirty = false;
+                }
+            } catch (error) {
+                if (state.revision === revision) state.error = error.message;
+            } finally {
+                memberRequests--;
+                state.loading = false;
+                if (memberLists.get(tag) === state) {
+                    if (tagCards.has(tag)) updateTagCard(tag);
+                    if (mode === 'people') renderDirectory();
+                }
+                scheduleMembers();
+            }
+        }
+
+        function updateControls() {
+            const disabled = !ownLoaded || loading || saving;
+            input.disabled = disabled;
+            $('add-tag').disabled = disabled;
+            $('clear-tag').disabled = disabled;
+            refresh.disabled = loading || saving;
+            $('retry-directory').disabled = refresh.disabled;
+            ownChips.forEach((chip) => { chip.querySelector('.chip-remove').disabled = disabled; });
+            tagCards.forEach(({ action }) => { action.disabled = disabled; });
+        }
+
+        function reconcileCatalog(entries, reloadMembers) {
+            const previous = tagCounts;
+            const incoming = new Map(entries.map(({ tag, count }) => [tag, count]));
+            const ordered = catalogLoaded
+                ? [...previous.keys()].filter((tag) => incoming.has(tag))
+                : [];
+            const retained = new Set(ordered);
+            const additions = entries.filter(({ tag }) => !retained.has(tag));
+            if (!catalogLoaded) additions.sort((a, b) => b.count - a.count || collator.compare(a.tag, b.tag));
+            additions.forEach(({ tag }) => {
+                ordered.push(tag);
+                openTags.add(tag);
             });
+            tagCounts = new Map(ordered.map((tag) => [tag, incoming.get(tag)]));
 
-            // Сохраняем позиции оставшихся тегов, чтобы они не перескакивали между колонками.
-            let position = (ordered.at(-1)?.position ?? -1) + 1;
-            byTag.forEach((entry) => ordered.push({ ...entry, position: position++ }));
-            return ordered;
+            previous.forEach((oldCount, tag) => {
+                if (!tagCounts.has(tag)) {
+                    memberLists.delete(tag);
+                    openTags.delete(tag);
+                    visibleTags.delete(tag);
+                    if (tagCards.has(tag)) memberObserver.unobserve(tagCards.get(tag).node);
+                    tagCards.delete(tag);
+                } else if (reloadMembers || oldCount !== tagCounts.get(tag)) {
+                    invalidateMembers(tag);
+                }
+            });
+            catalogLoaded = true;
         }
 
-        function isOwnTag(tag) {
-            return myTags?.some((entry) => entry.tag === tag) ?? false;
+        async function refreshTags(reloadMembers = false) {
+            if (loading) return false;
+            loading = true;
+            updateControls();
+            if (!catalogLoaded) renderDirectoryStatus();
+            try {
+                const [mine, all] = await Promise.allSettled([api(endpoints.mine), api(endpoints.catalog)]);
+                if (mine.status === 'fulfilled') {
+                    const incoming = new Set(mine.value);
+                    const retained = [...ownTags].filter((tag) => incoming.has(tag));
+                    const additions = [...incoming].filter((tag) => !ownTags.has(tag));
+                    if (!ownLoaded) additions.sort(collator.compare);
+                    ownTags = new Set([...retained, ...additions]);
+                    ownLoaded = true;
+                }
+                if (all.status === 'fulfilled') reconcileCatalog(all.value, reloadMembers);
+                else if (reloadMembers) memberLists.forEach((_, tag) => invalidateMembers(tag));
+                const failure = [mine, all].find(({ status }) => status === 'rejected');
+                loadError = failure?.reason.message ?? '';
+                return !failure;
+            } finally {
+                loading = false;
+                renderOwnTags();
+                tagCards.forEach((_, tag) => updateTagCard(tag));
+                renderDirectory();
+                updateControls();
+                scheduleMembers();
+            }
         }
 
-        function renderTagColumns(container, tags, columnCount, makeItem) {
-            const previous = new Map([...container.querySelectorAll('.tag-column > li')].map((item) => [item.dataset.tag, item]));
+        async function changeTag(tag, use) {
+            if (!ownLoaded || loading || saving) return false;
             const focused = document.activeElement;
-            const columns = [...container.children];
-            while (columns.length < columnCount) {
-                const list = document.createElement('ul');
-                list.className = 'list tag-column';
-                container.append(list);
-                columns.push(list);
-            }
-
-            const itemsByColumn = Array.from({ length: columnCount }, () => []);
-            tags.forEach((entry) => {
-                const item = previous.get(entry.tag) ?? makeItem(entry);
-                item.dataset.tag = entry.tag;
-                if (entry.count !== undefined) updateTagCount(item, entry.count);
-                itemsByColumn[entry.position % columnCount].push(item);
-            });
-            itemsByColumn.forEach((items, index) => setListItems(columns[index], items));
-            columns.slice(columnCount).forEach((column) => column.remove());
-
-            memberPanels.forEach((state, button) => {
-                if (!button.isConnected) {
-                    state.request?.abort();
-                    memberPanels.delete(button);
+            saving = true;
+            updateControls();
+            try {
+                const response = await api(use ? endpoints.add : endpoints.remove, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tag })
+                });
+                if (use) ownTags.add(tag);
+                else ownTags.delete(tag);
+                if (!tagCounts.has(tag)) openTags.add(tag);
+                const count = tagCounts.get(tag);
+                if (count !== undefined || use) tagCounts.set(tag, Math.max(0, (count ?? 0) + (use ? 1 : -1)));
+                invalidateMembers(tag);
+                const state = memberLists.get(tag);
+                if (state?.data) {
+                    const others = state.data.filter((person) => !person.is_self);
+                    state.data = use ? [me, ...others] : others;
                 }
-            });
-            if (focused !== document.body && focused.isConnected && document.activeElement === document.body) {
-                focused.focus({ preventScroll: true });
+                await refreshTags();
+                announce(response.message);
+                return true;
+            } catch (error) {
+                announce(error.message, true);
+                return false;
+            } finally {
+                saving = false;
+                updateControls();
+                scheduleMembers();
+                if (document.activeElement === document.body && focused.isConnected && focused !== document.body) {
+                    focused.focus({ preventScroll: true });
+                }
             }
         }
 
-        function getOwnColumnCount() {
-            const style = getComputedStyle(ownTags);
-            const gap = parseFloat(style.columnGap);
-            const minWidth = parseFloat(style.getPropertyValue('--chip-min-width'));
-            return Math.max(1, Math.floor((parseFloat(style.width) + gap) / (minWidth + gap)));
-        }
-
-        function makeOwnTag({ tag }) {
-            const item = document.createElement('li');
-            item.className = 'chip-item';
-            const chip = document.createElement('div');
-            chip.className = 'chip';
-            const name = makeTagButton('chip-name', `#${tag}`, tag);
-            const remove = makeButton('chip-remove', '×', () => updateTag(tag, false));
-            remove.setAttribute('aria-label', `Удалить тег ${tag}`);
-            chip.append(name, remove);
-            item.append(chip);
-            return item;
-        }
-
-        function renderMyTags() {
-            ownColumnCount = getOwnColumnCount();
-            renderTagColumns(ownTags, myTags, ownColumnCount, makeOwnTag);
-            $('my-status').textContent = myTags.length ? '' : 'У вас пока нет тегов.';
-        }
-
-        function withoutTagPrefix(value) {
-            return value.trim().replace(/^#\s*/, '');
-        }
-
-        function normalizeQuery(value) {
-            return withoutTagPrefix(value).toLocaleLowerCase('ru');
-        }
-
-        function makeCatalogTag({ tag }) {
-            const item = document.createElement('li');
-            const row = makeTagButton('tag-row', '', tag);
-            const label = document.createElement('span');
-            label.className = 'tag-label';
-            const name = document.createElement('span');
-            name.className = 'tag-name';
-            name.textContent = `#${tag}`;
-            const owned = document.createElement('span');
-            owned.className = 'tag-owned';
-            owned.textContent = 'У вас';
-            owned.hidden = true;
-            label.append(name, owned);
-            const counter = document.createElement('span');
-            counter.className = 'count';
-            const chevron = document.createElement('span');
-            chevron.className = 'chevron';
-            chevron.textContent = '›';
-            chevron.setAttribute('aria-hidden', 'true');
-            row.append(label, counter, chevron);
-            item.append(row);
-            return item;
-        }
-
-        function updateTagCount(item, count) {
-            const counter = item.querySelector('.count');
-            const label = `${count} ${plural.select(count) === 'few' ? 'человека' : 'человек'}`;
-            if (counter.textContent === label) return;
-            const hadCount = Boolean(counter.textContent);
-            counter.textContent = label;
-            if (hadCount && !reducedMotion.matches) {
-                counter.getAnimations().forEach((animation) => animation.cancel());
-                counter.animate([
-                    { opacity: 0.65, transform: 'scale(0.92)' },
-                    { opacity: 1, transform: 'none' },
-                ], { duration: 240, easing: 'ease-out' });
+        function makeChip(tag, own = false, highlightShared = false) {
+            const chip = element('span', own ? 'chip chip-editable' : 'chip');
+            if (highlightShared && ownTags.has(tag)) chip.classList.add('shared');
+            const tagButton = button('chip-label', `#${tag}`, () => showTag(tag));
+            tagButton.classList.toggle('long', [...tag].length > 12);
+            tagButton.title = `#${tag}`;
+            if (chip.classList.contains('shared')) tagButton.setAttribute('aria-label', `Общий тег ${tag}`);
+            chip.append(tagButton);
+            if (own) {
+                const remove = button('chip-remove', '', async () => {
+                    const keyboardFocus = remove.matches(':focus-visible');
+                    if (await changeTag(tag, false) && keyboardFocus && document.activeElement === document.body) {
+                        const next = $('own-tags').querySelector('button') ?? $('tags-mode');
+                        next.focus({ preventScroll: true });
+                    }
+                });
+                remove.setAttribute('aria-label', `Убрать тег ${tag}`);
+                remove.append(icon('close'));
+                chip.append(remove);
             }
+            return chip;
         }
 
-        function updateCatalogOwnership() {
-            const owned = new Set((myTags ?? []).map(({ tag }) => tag));
-            catalogList.querySelectorAll('.tag-row').forEach((row) => {
-                row.querySelector('.tag-owned').hidden = !owned.has(row.dataset.tag);
+        function renderOwnTags() {
+            ownChips.forEach((_, tag) => { if (!ownTags.has(tag)) ownChips.delete(tag); });
+            const items = [...ownTags].map((tag) => {
+                if (!ownChips.has(tag)) ownChips.set(tag, makeChip(tag, true));
+                return ownChips.get(tag);
             });
+            const status = ownLoaded ? 'У вас пока нет тегов' : (loadError ? 'Мои теги не загрузились' : 'Загрузка ваших тегов…');
+            setAnimatedItems($('own-tags'), items.length ? items : [element('span', 'empty', status)]);
+        }
+
+        function makeMember(person) {
+            const member = button('member', '', () => showPerson(person));
+            member.classList.toggle('self', person.is_self);
+            member.append(setAvatar(element('span', 'avatar'), person), element('span', '', person.name));
+            return member;
+        }
+
+        function syncTagExpansion(tag, card) {
+            const open = openTags.has(tag);
+            card.toggle.setAttribute('aria-expanded', String(open));
+            card.details.inert = !open;
+            card.details.classList.toggle('is-open', open);
+        }
+
+        function updateTagCard(tag) {
+            let card = tagCards.get(tag);
+            if (!card) {
+                const node = $('tag-card').content.firstElementChild.cloneNode(true);
+                const toggle = node.querySelector('.tag-toggle');
+                const action = node.querySelector('.tag-action');
+                const details = node.querySelector('.tag-details');
+                const name = node.querySelector('.tag-name');
+                name.textContent = tag;
+                node.dataset.tag = tag;
+                details.id = `tag-details-${++nextPanelId}`;
+                toggle.setAttribute('aria-controls', details.id);
+                toggle.addEventListener('click', () => {
+                    if (openTags.has(tag)) openTags.delete(tag);
+                    else openTags.add(tag);
+                    syncTagExpansion(tag, card);
+                    scheduleMembers();
+                });
+                action.addEventListener('click', () => changeTag(tag, !ownTags.has(tag)));
+                const retry = button('button', 'Повторить', () => {
+                    invalidateMembers(tag);
+                    updateTagCard(tag);
+                    scheduleMembers();
+                    toggle.focus({ preventScroll: true });
+                });
+                card = {
+                    node, toggle, action, details,
+                    count: node.querySelector('.member-count'),
+                    members: node.querySelector('.members'),
+                    memberButtons: new Map(),
+                    status: element('p', 'empty'),
+                    retry
+                };
+                tagCards.set(tag, card);
+                memberObserver.observe(node);
+            }
+            const state = memberState(tag);
+            const own = ownTags.has(tag);
+            const count = tagCounts.get(tag);
+            const label = own ? 'Убрать' : 'Использовать';
+            card.count.textContent = count;
+            card.count.setAttribute('aria-label', `Участников: ${count}`);
+            card.action.classList.toggle('primary', !own);
+            card.action.classList.toggle('remove', own);
+            card.action.disabled = !ownLoaded || loading || saving;
+            if (card.action.textContent !== label) {
+                card.action.replaceChildren(icon(own ? 'close' : 'check'), document.createTextNode(label));
+                card.action.setAttribute('aria-label', `${label} тег ${tag}`);
+            }
+            const memberButtons = new Map((state.data ?? []).map((person) => {
+                const key = memberKey(person);
+                const previous = card.memberButtons.get(key);
+                const node = previous?.name === person.name ? previous.node : makeMember(person);
+                return [key, { name: person.name, node }];
+            }));
+            const items = [...memberButtons.values()].map(({ node }) => node);
+            card.memberButtons = memberButtons;
+            card.status.classList.toggle('error', Boolean(state.error));
+            if (state.error || !items.length) {
+                card.status.textContent = state.error || (state.data ? 'Участников пока нет' : 'Загрузка участников…');
+                items.push(card.status);
+            }
+            if (state.error) items.push(card.retry);
+            syncTagExpansion(tag, card);
+            setAnimatedItems(card.members, items);
+            return card;
         }
 
         function renderCatalog() {
-            const query = normalizeQuery(search.value);
-            const tags = query
-                ? catalog.filter(({ tag }) => normalizeQuery(tag).includes(query)).map((entry, position) => ({ ...entry, position }))
-                : catalog;
-            renderTagColumns(catalogList, tags, narrowScreen.matches ? 1 : 2, makeCatalogTag);
-            updateCatalogOwnership();
-            $('catalog-status').textContent = tags.length ? '' : (query ? 'Теги не найдены.' : 'Тегов пока нет.');
+            const query = normalize(filters.tags);
+            const tags = [...tagCounts.keys()].filter((tag) => normalize(tag).includes(query));
+            const cards = tags.map((tag) => {
+                const card = tagCards.get(tag) ?? updateTagCard(tag);
+                syncTagExpansion(tag, card);
+                return card.node;
+            });
+            if (catalogLoaded && !cards.length) {
+                cards.push(element('p', 'empty', query ? 'Теги не найдены' : 'Тегов пока нет'));
+            }
+            setItems(catalog, cards);
+        }
+
+        function profilesById() {
+            const index = new Map();
+            tagCounts.forEach((_, tag) => {
+                for (const person of memberState(tag).data ?? []) {
+                    const key = memberKey(person);
+                    if (!index.has(key)) index.set(key, { ...person, tags: [] });
+                    index.get(key).tags.push(tag);
+                }
+            });
+            return index;
+        }
+
+        function renderDirectoryStatus() {
+            const status = $('directory-status');
+            const message = $('directory-message');
+            const memberStates = mode === 'people' ? [...tagCounts.keys()].map(memberState) : [];
+            const failed = memberStates.some(({ error }) => error);
+            const pending = memberStates.some(({ dirty, error }) => dirty && !error);
+            let text = loadError;
+            if (!text && loading && !catalogLoaded) text = 'Загрузка тегов…';
+            if (!text && failed) text = 'Не удалось загрузить часть участников.';
+            if (!text && pending) text = 'Загрузка участников…';
+            if (message.textContent !== text) message.textContent = text;
+            status.classList.toggle('error', Boolean(loadError || failed));
+            $('retry-directory').hidden = !(loadError || failed);
+        }
+
+        function renderPeople() {
+            const query = filters.people.trim().toLocaleLowerCase('ru').replace(/^@/, '');
+            const index = profilesById();
+            peopleCards.forEach((_, key) => { if (!index.has(key)) peopleCards.delete(key); });
+            const matches = [...index.entries()].filter(([key, person]) => selectedPerson
+                ? key === selectedPerson
+                : person.name.replace(/^@/, '').toLocaleLowerCase('ru').includes(query));
+            matches.sort(([, a], [, b]) => Number(b.is_self) - Number(a.is_self) || collator.compare(a.name, b.name));
+            const cards = matches.map(([key, person]) => {
+                const shared = person.tags.map((tag) => ownTags.has(tag) && !person.is_self);
+                const signature = JSON.stringify([person.name, person.tags, shared]);
+                let entry = peopleCards.get(key);
+                if (!entry || entry.signature !== signature) {
+                    const node = element('article', 'profile');
+                    const chips = element('div', 'chips');
+                    chips.append(...person.tags.map((tag) => makeChip(tag, false, !person.is_self)));
+                    node.append(setAvatar(element('span', 'avatar'), person), element('h2', 'profile-name', person.name), chips);
+                    if (shared.includes(true)) node.append(element('p', 'shared-legend', 'Общие теги'));
+                    entry = { node, signature };
+                    peopleCards.set(key, entry);
+                }
+                return entry.node;
+            });
+            if (!cards.length && catalogLoaded && !$('directory-message').textContent) {
+                cards.push(element('p', 'empty', 'Участники не найдены'));
+            }
+            setItems(profiles, cards);
+        }
+
+        function renderDirectory() {
+            $('clear-search').hidden = !search.value;
+            renderDirectoryStatus();
+            if (mode === 'tags') renderCatalog();
+            else renderPeople();
+        }
+
+        function setMode(next) {
+            mode = next;
+            const tags = mode === 'tags';
+            catalog.hidden = !tags;
+            profiles.hidden = tags;
+            $('tags-mode').setAttribute('aria-pressed', String(tags));
+            $('people-mode').setAttribute('aria-pressed', String(!tags));
+            search.placeholder = tags ? 'Поиск по тегам' : 'Поиск по участникам';
+            search.setAttribute('aria-label', search.placeholder);
+            search.value = filters[mode];
+            renderDirectory();
+            scheduleMembers();
         }
 
         function highlightSuggestion(index) {
-            suggestions.children[activeSuggestion]?.setAttribute('aria-selected', 'false');
-            activeSuggestion = index;
+            suggestions.children[selectedSuggestion]?.setAttribute('aria-selected', 'false');
+            selectedSuggestion = index;
             const option = suggestions.children[index];
-            if (option) {
-                option.setAttribute('aria-selected', 'true');
-                tagInput.setAttribute('aria-activedescendant', option.id);
-                if (index === 0) {
-                    suggestions.scrollTop = 0;
-                } else {
-                    const top = suggestions.getBoundingClientRect().top + suggestions.clientTop;
-                    const bottom = top + suggestions.clientHeight;
-                    const rect = option.getBoundingClientRect();
-                    if (rect.top < top) suggestions.scrollTop += rect.top - top;
-                    else if (rect.bottom > bottom) suggestions.scrollTop += rect.bottom - bottom;
-                }
-            } else {
-                tagInput.removeAttribute('aria-activedescendant');
+            if (!option) {
+                input.removeAttribute('aria-activedescendant');
+                return;
             }
+            option.setAttribute('aria-selected', 'true');
+            input.setAttribute('aria-activedescendant', option.id);
+            if (index === 0) {
+                suggestions.scrollTop = 0;
+                return;
+            }
+            const top = suggestions.getBoundingClientRect().top + suggestions.clientTop;
+            const bottom = top + suggestions.clientHeight;
+            const rect = option.getBoundingClientRect();
+            if (rect.top < top) suggestions.scrollTop += rect.top - top;
+            else if (rect.bottom > bottom) suggestions.scrollTop += rect.bottom - bottom;
         }
 
         function closeSuggestions() {
             highlightSuggestion(-1);
             suggestions.hidden = true;
-            tagInput.setAttribute('aria-expanded', 'false');
+            input.setAttribute('aria-expanded', 'false');
         }
 
         function selectSuggestion(tag) {
-            tagInput.value = tag;
-            tagInput.focus({ preventScroll: true });
-            tagInput.setSelectionRange(tag.length, tag.length);
+            input.value = tag;
+            input.focus({ preventScroll: true });
+            input.setSelectionRange(tag.length, tag.length);
+            $('clear-tag').hidden = false;
             closeSuggestions();
         }
 
         function renderSuggestions() {
-            const query = normalizeQuery(tagInput.value);
-            if (!query) {
-                closeSuggestions();
-                return;
-            }
+            $('clear-tag').hidden = !input.value;
+            const query = normalize(input.value);
+            closeSuggestions();
+            if (!query) return;
 
-            const matches = [];
-            for (const { tag } of catalog ?? []) {
-                if (isOwnTag(tag)) continue;
-                const name = normalizeQuery(tag);
-                const index = name.indexOf(query);
-                if (index >= 0) matches.push({ tag, rank: name === query ? -1 : index });
-            }
-            matches.sort((a, b) => a.rank - b.rank);
-            const options = matches.slice(0, 7).map(({ tag }, index) => {
-                const option = document.createElement('li');
-                option.id = `tag-suggestion-${index}`;
+            const matchRank = (tag) => normalize(tag) === query ? -1 : normalize(tag).indexOf(query);
+            const matches = [...tagCounts.keys()].filter((tag) => !ownTags.has(tag) && normalize(tag).includes(query));
+            matches.sort((a, b) => matchRank(a) - matchRank(b));
+            const options = matches.slice(0, 7).map((tag, index) => {
+                const option = element('li', 'suggestion');
+                option.id = `suggestion-${index}`;
                 option.dataset.tag = tag;
                 option.setAttribute('role', 'option');
                 option.setAttribute('aria-selected', 'false');
-                option.textContent = `#${tag}`;
+                const count = element('span', 'count');
+                count.append(icon('people'), document.createTextNode(tagCounts.get(tag)));
+                option.append(icon('hash', '#'), element('span', '', tag), count);
                 option.addEventListener('click', () => selectSuggestion(tag));
                 return option;
             });
-
-            highlightSuggestion(-1);
             suggestions.replaceChildren(...options);
-            suggestions.hidden = !options.length;
-            suggestions.scrollTop = 0;
-            tagInput.setAttribute('aria-expanded', String(Boolean(options.length)));
-        }
-
-        function getTagToAdd() {
-            const value = tagInput.value.trim();
-            const tags = catalog ?? [];
-            if (tags.some(({ tag }) => tag === value)) return value;
-            const name = withoutTagPrefix(value);
-            if (tags.some(({ tag }) => tag === name)) return name;
-            const query = normalizeQuery(value);
-            const matches = tags.filter(({ tag }) => normalizeQuery(tag) === query);
-            return matches.length === 1 ? matches[0].tag : name;
-        }
-
-        function updateControls() {
-            const disabled = saving || loadingTags || !myTagsReady;
-            $('add-controls').disabled = disabled;
-            ownTags.querySelectorAll('.chip-remove').forEach((button) => { button.disabled = disabled; });
-            memberPanels.forEach(({ action }, button) => {
-                const isMine = isOwnTag(button.dataset.tag);
-                action.disabled = disabled;
-                action.textContent = isMine ? 'Удалить у себя' : 'Добавить себе';
-                action.classList.toggle('primary', !isMine);
-                action.classList.toggle('danger', isMine);
-            });
-        }
-
-        async function refreshTags() {
-            if (loadingTags) return;
-            loadingTags = true;
-            updateControls();
-            const [mine, all] = await Promise.allSettled([api(endpoints.mine), api(endpoints.catalog)]);
-
-            const render = () => {
-                myTagsReady = mine.status === 'fulfilled';
-                if (myTagsReady) {
-                    myTags = reconcileTagOrder(myTags, mine.value.map((tag) => ({ tag })), (a, b) => byName.compare(a.tag, b.tag));
-                    renderMyTags();
-                } else {
-                    $('my-status').textContent = 'Не удалось загрузить ваши теги.';
-                }
-
-                if (all.status === 'fulfilled') {
-                    catalog = reconcileTagOrder(catalog, all.value, (a, b) => b.count - a.count || byName.compare(a.tag, b.tag));
-                    renderCatalog();
-                } else {
-                    $('catalog-status').textContent = 'Не удалось загрузить каталог тегов.';
-                    updateCatalogOwnership();
-                }
-
-                const failed = [mine, all].find((result) => result.status === 'rejected');
-                if (failed) $('load-error-text').textContent = failed.reason.message;
-                $('load-error').hidden = !failed;
-            };
-
-            if (myTags === null && catalog === null) {
-                render();
-            } else {
-                animateListChange(() => document.querySelectorAll('.tag-column > li, .catalog-card .section-head'), render);
-            }
-            loadingTags = false;
-            updateControls();
-        }
-
-        function makeMemberRow(member, key) {
-            const item = document.createElement('li');
-            item.className = 'member-row';
-            item.dataset.member = key;
-            if (member.is_self) {
-                item.classList.add('member-self');
-                item.setAttribute('aria-current', 'true');
-            }
-
-            const avatar = document.createElement('span');
-            avatar.className = 'member-avatar';
-            avatar.setAttribute('aria-hidden', 'true');
-            const [initial] = member.name.trim().replace(/^@/, '');
-            avatar.textContent = initial?.toLocaleUpperCase('ru') || '?';
-
-            if (member.avatar_url) {
-                const photo = document.createElement('img');
-                photo.alt = '';
-                photo.loading = 'lazy';
-                photo.decoding = 'async';
-                photo.addEventListener('load', () => photo.classList.add('is-loaded'), { once: true });
-                photo.addEventListener('error', () => photo.remove(), { once: true });
-                photo.src = member.avatar_url;
-                avatar.append(photo);
-            }
-
-            const name = document.createElement('span');
-            name.className = 'member-name';
-            name.textContent = member.name;
-            item.append(avatar, name);
-            return item;
-        }
-
-        async function loadMembers(state, keepVisible = false) {
-            const { button, list, status, retry, action } = state;
-            state.request?.abort();
-            const controller = new AbortController();
-            state.request = controller;
-            retry.hidden = true;
-            status.classList.remove('error');
-            if (!keepVisible) {
-                list.replaceChildren();
-                status.textContent = 'Загрузка участников…';
-            }
-            try {
-                const members = await api(tagUrl(endpoints.members, button.dataset.tag), { signal: controller.signal });
-                if (controller.signal.aborted) return;
-                const update = () => {
-                    status.textContent = members.length ? '' : 'Пока ни у кого нет этого тега.';
-                    const previous = new Map();
-                    for (const item of list.children) {
-                        const key = item.dataset.member;
-                        if (!previous.has(key)) previous.set(key, []);
-                        previous.get(key).push(item);
-                    }
-                    setListItems(list, members.map((member) => {
-                        const key = JSON.stringify([member.is_self, member.name, member.avatar_url]);
-                        return previous.get(key)?.shift() ?? makeMemberRow(member, key);
-                    }));
-                };
-                if (keepVisible) {
-                    const rowsBelow = [];
-                    for (let row = button.closest('li').nextElementSibling; row; row = row.nextElementSibling) {
-                        rowsBelow.push(row);
-                    }
-                    animateListChange(() => [...list.children, action, ...rowsBelow], update);
-                } else {
-                    update();
-                }
-            } catch (error) {
-                if (controller.signal.aborted) return;
-                status.classList.add('error');
-                status.textContent = error.message;
-                retry.hidden = false;
-            } finally {
-                if (state.request === controller) state.request = null;
+            if (options.length) {
+                suggestions.hidden = false;
+                suggestions.scrollTop = 0;
+                input.setAttribute('aria-expanded', 'true');
             }
         }
 
-        function createMembersPanel(button) {
-            const panel = membersTemplate.content.firstElementChild.cloneNode(true);
-            panel.id = `tag-members-${++nextPanelId}`;
-            const state = {
-                button,
-                panel,
-                list: panel.querySelector('.members'),
-                status: panel.querySelector('.members-status'),
-                retry: panel.querySelector('.members-retry'),
-                action: panel.querySelector('.members-action'),
-                request: null
-            };
-            state.retry.addEventListener('click', () => loadMembers(state, state.list.childElementCount > 0));
-            state.action.addEventListener('click', () => {
-                const tag = button.dataset.tag;
-                updateTag(tag, !isOwnTag(tag));
-            });
-            button.closest('li').append(panel);
-            button.setAttribute('aria-controls', panel.id);
-            memberPanels.set(button, state);
-            return state;
-        }
-
-        function toggleMembers(button) {
-            const state = memberPanels.get(button) ?? createMembersPanel(button);
-            const open = state.panel.inert;
-            button.setAttribute('aria-expanded', String(open));
-            state.panel.inert = !open;
-            if (!open) {
-                state.request?.abort();
-                state.panel.classList.remove('is-open');
-                return;
-            }
-
-            updateControls();
-            loadMembers(state);
-            // Применяем закрытую высоту перед началом анимации.
-            state.panel.getBoundingClientRect();
-            state.panel.classList.add('is-open');
-        }
-
-        async function updateTag(tag, add) {
-            if (saving || loadingTags || !myTagsReady) return;
-            if (!tag) {
-                announce('Укажите название тега', true);
-                return;
-            }
-            const focused = document.activeElement;
-            const trigger = focused.closest('.tag-column > li')?.querySelector('button[data-tag]');
-            const chip = focused.closest('.chip-item');
-            const neighbor = chip?.nextElementSibling ?? chip?.previousElementSibling;
-            saving = true;
-            updateControls();
-            try {
-                const result = await api(add ? endpoints.add : endpoints.remove, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ tag })
-                });
-                announce(result.message);
-                await refreshTags();
-                memberPanels.forEach((state, button) => {
-                    if (button.dataset.tag === tag && !state.panel.inert) loadMembers(state, true);
-                });
-                return true;
-            } catch (error) {
-                announce(error.message, true);
-            } finally {
-                saving = false;
-                updateControls();
-                if (document.activeElement === document.body) {
-                    if (focused !== document.body && focused.isConnected && !focused.matches(':disabled') && !focused.closest('[inert]')) {
-                        focused.focus({ preventScroll: true });
-                    } else if (trigger?.isConnected) {
-                        trigger.focus({ preventScroll: true });
-                    } else if (neighbor?.isConnected) {
-                        neighbor.querySelector('.chip-name').focus({ preventScroll: true });
-                    } else if (myTagsReady) {
-                        tagInput.focus({ preventScroll: true });
-                    }
-                }
-            }
-        }
-
-        search.addEventListener('input', () => {
-            if (catalog !== null) animateListChange(() => catalogList.querySelectorAll('.tag-column > li'), renderCatalog);
-        });
-        narrowScreen.addEventListener('change', () => { if (catalog !== null) renderCatalog(); });
-        new ResizeObserver(() => {
-            if (!myTagsReady || getOwnColumnCount() === ownColumnCount) return;
-            renderMyTags();
-            updateControls();
-        }).observe(ownTags);
-
-        tagInput.addEventListener('input', (event) => {
-            if (!event.isComposing) renderSuggestions();
-        });
-        tagInput.addEventListener('compositionstart', closeSuggestions);
-        tagInput.addEventListener('compositionend', renderSuggestions);
-        tagInput.addEventListener('focus', renderSuggestions);
-        suggestions.addEventListener('mousedown', (event) => {
-            if (event.target.closest('[role="option"]')) event.preventDefault();
-        });
-        document.addEventListener('pointerdown', (event) => {
-            if (!tagInput.parentElement.contains(event.target)) closeSuggestions();
-        });
-        document.addEventListener('focusin', (event) => {
-            if (!tagInput.parentElement.contains(event.target)) closeSuggestions();
-        });
-        tagInput.addEventListener('keydown', (event) => {
-            if (event.isComposing) return;
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                if (suggestions.hidden) renderSuggestions();
-                if (suggestions.hidden) return;
-                event.preventDefault();
-                const last = suggestions.children.length - 1;
-                const next = event.key === 'ArrowDown' ? activeSuggestion + 1 : activeSuggestion - 1;
-                highlightSuggestion(next < 0 ? last : next > last ? 0 : next);
-            } else if (event.key === 'Enter' && activeSuggestion >= 0) {
-                event.preventDefault();
-                selectSuggestion(suggestions.children[activeSuggestion].dataset.tag);
-            } else if (event.key === 'Escape' || event.key === 'Tab') {
-                if (event.key === 'Escape' && !suggestions.hidden) event.preventDefault();
-                closeSuggestions();
-            }
-        });
-
-        $('retry').addEventListener('click', refreshTags);
-        $('add-form').addEventListener('submit', async (event) => {
+        form.addEventListener('submit', async (event) => {
             event.preventDefault();
             closeSuggestions();
-            const tag = getTagToAdd();
-            if ([...tag].length > 25) {
-                announce('Название тега должно быть не длиннее 25 символов', true);
+            const value = input.value.trim();
+            const name = value.replace(/^#\s*/, '');
+            const tags = [...tagCounts.keys()];
+            const matches = tags.filter((tag) => normalize(tag) === normalize(value));
+            const tag = tagCounts.has(value) ? value : tagCounts.has(name) ? name
+                : matches.length === 1 ? matches[0] : name;
+            if (!tag || [...tag].length > 25) {
+                announce(tag ? 'В названии должно быть не больше 25 символов' : 'Укажите название тега', true);
                 return;
             }
-            if (await updateTag(tag, true)) {
-                tagInput.value = '';
+            if (await changeTag(tag, true)) {
+                input.value = '';
+                $('clear-tag').hidden = true;
                 closeSuggestions();
             }
         });
 
+        input.addEventListener('input', (event) => { if (!event.isComposing) renderSuggestions(); });
+        input.addEventListener('focus', renderSuggestions);
+        input.addEventListener('compositionstart', closeSuggestions);
+        input.addEventListener('compositionend', renderSuggestions);
+        input.addEventListener('keydown', (event) => {
+            if (event.isComposing) return;
+            if (event.key === 'Escape' || event.key === 'Tab') {
+                if (event.key === 'Escape' && !suggestions.hidden) event.preventDefault();
+                closeSuggestions();
+            } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                if (suggestions.hidden) renderSuggestions();
+                const count = suggestions.hidden ? 0 : suggestions.children.length;
+                if (!count) return;
+                event.preventDefault();
+                const direction = event.key === 'ArrowDown' ? 1 : -1;
+                const next = selectedSuggestion < 0 && direction < 0 ? count - 1 : (selectedSuggestion + direction + count) % count;
+                highlightSuggestion(next);
+            } else if (event.key === 'Enter' && selectedSuggestion >= 0) {
+                event.preventDefault();
+                selectSuggestion(suggestions.children[selectedSuggestion].dataset.tag);
+            }
+        });
+        suggestions.addEventListener('mousedown', (event) => event.preventDefault());
+        document.addEventListener('pointerdown', (event) => { if (!form.contains(event.target)) closeSuggestions(); });
+        document.addEventListener('focusin', (event) => { if (!form.contains(event.target)) closeSuggestions(); });
+        $('clear-tag').addEventListener('click', () => {
+            input.value = '';
+            input.focus({ preventScroll: true });
+            renderSuggestions();
+        });
+        search.addEventListener('input', () => {
+            if (mode === 'people') selectedPerson = null;
+            filters[mode] = search.value;
+            renderDirectory();
+        });
+        $('clear-search').addEventListener('click', () => {
+            if (mode === 'people') selectedPerson = null;
+            filters[mode] = '';
+            search.value = '';
+            renderDirectory();
+            search.focus({ preventScroll: true });
+        });
+        $('tags-mode').addEventListener('click', () => setMode('tags'));
+        $('people-mode').addEventListener('click', () => setMode('people'));
+        refresh.addEventListener('click', async () => {
+            if (!reducedMotion.matches) {
+                const glyph = refresh.firstElementChild;
+                glyph.getAnimations().forEach((animation) => animation.cancel());
+                glyph.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 380, easing: 'ease-out' });
+            }
+            if (await refreshTags(true)) announce('Данные обновлены');
+            else announce(loadError || 'Не удалось обновить данные.', true);
+        });
+        $('retry-directory').addEventListener('click', () => {
+            if (loadError) {
+                refreshTags(true);
+                return;
+            }
+            memberLists.forEach((state, tag) => {
+                if (state.error) {
+                    invalidateMembers(tag);
+                    if (tagCards.has(tag)) updateTagCard(tag);
+                }
+            });
+            renderDirectory();
+            scheduleMembers();
+        });
+
+        setAvatar($('own-avatar'), me);
+        $('own-name').textContent = me.name;
+        renderOwnTags();
         refreshTags();
     </script>
 </body>
