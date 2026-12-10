@@ -86,11 +86,37 @@ h1 { margin-top: 3px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.0
     display: grid;
     grid-template-columns: minmax(160px, 2fr) repeat(2, minmax(132px, 1fr));
     gap: 12px;
-    align-items: end;
+    align-items: start;
     padding: 18px 22px;
     border-bottom: 1px solid var(--border);
 }
 .chart-filters label { display: grid; min-width: 0; gap: 5px; font-size: .82rem; color: var(--muted); }
+.chart-user-control { display: grid; min-width: 0; gap: 5px; }
+.chart-user-picker summary, .chart-user-picker button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 5px 9px;
+    border: 1px solid #879bb038;
+    border-radius: 9px;
+    background: var(--field);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.chart-user-picker summary::-webkit-details-marker { display: none; }
+.chart-user-picker summary::after { content: '▾'; margin-inline-start: auto; color: var(--muted); }
+.chart-user-picker[open] summary::after { content: '▴'; }
+.chart-user-picker ul { margin: 4px 0 0; padding: 4px; max-height: 230px; overflow: auto; list-style: none; }
+.chart-user-picker button { width: 100%; border-color: transparent; }
+.chart-user-picker button:hover, .chart-user-picker button[aria-pressed="true"] { background: #00f2fe16; }
+.chart-user-picker button:focus-visible { outline-offset: -2px; }
+.chart-user-picker .avatar { width: 28px; height: 28px; }
+.chart-user-picker img { opacity: 0; }
+.chart-user-picker img.loaded { opacity: 1; }
 .chart-filters :is(input, select) {
     width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px;
     border: 1px solid #879bb038; border-radius: 9px;
@@ -222,7 +248,7 @@ td[data-key="messages"] { font-weight: 650; }
 
 @media (max-width: 720px) {
     .chart-filters { padding: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .chart-filters label:first-child { grid-column: 1 / -1; }
+    .chart-user-control { grid-column: 1 / -1; }
     .chart-caption { padding-inline: 14px; }
     main { padding: 24px 12px; }
     .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }

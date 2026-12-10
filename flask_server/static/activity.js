@@ -6,6 +6,9 @@ const chartHeading = document.querySelector('#activity-heading');
 const presets = document.querySelectorAll('.presets button');
 const participants = document.querySelectorAll('[data-chart-user]');
 const {start, end, user} = chartForm.elements;
+const picker = chartForm.querySelector('.chart-user-picker');
+const pickerSummary = picker.querySelector('summary');
+const pickerList = picker.querySelector('ul');
 let applied = new URLSearchParams({user: '', start: chartForm.dataset.month, end: chartForm.dataset.today}).toString();
 let pendingChart;
 let debounce;
@@ -133,14 +136,70 @@ for (const field of [start, end]) {
     field.addEventListener('input', () => queueChartUpdate(400));
     field.addEventListener('change', () => queueChartUpdate(400));
 }
-user.addEventListener('change', () => queueChartUpdate());
+function pickerAvatar(option) {
+    const avatar = document.createElement('span');
+    avatar.className = 'avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    const name = option.dataset.name;
+    avatar.textContent = name ? Array.from(name.slice(1))[0]?.toUpperCase() || '?' : '👥';
+    if (name) {
+        const photo = document.createElement('img');
+        photo.alt = '';
+        photo.loading = 'lazy';
+        photo.addEventListener('load', () => photo.classList.add('loaded'), {once: true});
+        photo.src = option.dataset.avatar;
+        avatar.append(photo);
+    }
+    return avatar;
+}
+
+for (const option of user.options) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = option.value;
+    button.append(pickerAvatar(option), option.textContent);
+    item.append(button);
+    pickerList.append(item);
+}
+
+function syncPicker() {
+    const option = user.selectedOptions[0];
+    pickerSummary.replaceChildren(pickerAvatar(option), option.dataset.name || option.textContent);
+    pickerSummary.setAttribute('aria-label', 'Участник: ' + option.textContent);
+    for (const button of pickerList.querySelectorAll('button')) {
+        button.setAttribute('aria-pressed', String(button.value === option.value));
+    }
+}
+
+pickerList.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    user.value = button.value;
+    picker.open = false;
+    pickerSummary.focus();
+    user.dispatchEvent(new Event('change'));
+});
+picker.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !picker.open) return;
+    picker.open = false;
+    pickerSummary.focus();
+});
+user.addEventListener('change', () => {
+    syncPicker();
+    queueChartUpdate();
+});
+syncPicker();
+picker.hidden = false;
+user.hidden = true;
+chartForm.querySelector('.chart-user-label').removeAttribute('for');
 chartRetry.addEventListener('click', () => queueChartUpdate());
 
 document.querySelector('.table-scroll tbody').addEventListener('click', event => {
     const button = event.target.closest('tr')?.querySelector('[data-chart-user]');
     if (!button) return;
     user.value = button.dataset.chartUser;
-    queueChartUpdate();
+    user.dispatchEvent(new Event('change'));
     chartHeading.focus({preventScroll: true});
     chartHeading.closest('.activity').scrollIntoView({
         block: 'start',

@@ -61,15 +61,20 @@
                 </div>
             </div>
             <form class="chart-filters" action="{{ url_for('stats_chart') }}" data-today="{{ data.today }}" data-month="{{ data.month_start }}">
-                <label>Участник
-                    <select name="user">
+                <div class="chart-user-control">
+                    <label class="chart-user-label" for="chart-user">Участник</label>
+                    <select name="user" id="chart-user">
                         <option value="">Весь чат</option>
                         {% for user in data.users %}
                             <option value="{{ user.id }}" data-name="@{{ user.username_plain }}"
                                     data-avatar="{{ url_for('poker_bp.avatar', tg_id=user.tg_id) }}">@{{ user.username_plain }} · ID {{ user.id }}</option>
                         {% endfor %}
                     </select>
-                </label>
+                    <details class="chart-user-picker" hidden>
+                        <summary aria-label="Участник: весь чат"><span>Весь чат</span></summary>
+                        <ul aria-label="Участники"></ul>
+                    </details>
+                </div>
                 <label>С даты<input name="start" type="date" required max="{{ data.today }}" value="{{ data.month_start }}"></label>
                 <label>По дату<input name="end" type="date" required max="{{ data.today }}" value="{{ data.today }}"></label>
             </form>
