@@ -185,6 +185,9 @@ picker.addEventListener('keydown', event => {
     picker.open = false;
     pickerSummary.focus();
 });
+document.addEventListener('pointerdown', event => {
+    if (picker.open && !picker.contains(event.target)) picker.open = false;
+});
 user.addEventListener('change', () => {
     syncPicker();
     queueChartUpdate();
