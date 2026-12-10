@@ -2,8 +2,7 @@ from telebot.types import Message
 
 from telegram_bot.bot import bot
 
-IGNORE_USERS = [
-    862249650, 
+IGNORE_USERS = [ 
 ]
 
 def check_ignore_list(message:Message): 
