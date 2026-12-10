@@ -1,0 +1,24 @@
+<div class="chart-caption">
+    <div>
+        <strong>{{ chart.total }}</strong> сообщений
+        <span>{{ chart.unit }} · {{ chart.start.strftime('%d.%m.%Y') }} — {{ chart.end.strftime('%d.%m.%Y') }}</span>
+    </div>
+    <span class="chart-scope">{{ scope or 'Весь чат' }}</span>
+</div>
+{% if chart.peak %}
+    <div class="chart-scroll" tabindex="0" role="region" aria-label="Количество сообщений за выбранный период">
+        <ol class="daily-chart">
+            {% for label, count in chart.points %}
+                <li title="{{ label }} · Сообщений: {{ count }}">
+                    <span class="bar-track">
+                        <span class="bar-value"><span class="sr-only">Сообщений </span>{{ count }}</span>
+                        <span class="bar" style="height: {{ 100 * count / chart.peak }}px; --delay: {{ [loop.index0, 12]|min * 16 }}ms" aria-hidden="true"></span>
+                    </span>
+                    <span class="day-tick">{{ label }}</span>
+                </li>
+            {% endfor %}
+        </ol>
+    </div>
+{% else %}
+    <p class="empty-chart">За выбранный период сообщений нет.</p>
+{% endif %}

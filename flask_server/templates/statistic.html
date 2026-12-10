@@ -53,27 +53,28 @@
 
         <section class="panel activity" aria-labelledby="activity-heading">
             <div class="panel-heading">
-                <h2 id="activity-heading">Сообщения по дням</h2>
-                <span class="date-range">{{ data.month_start.strftime('%d.%m') }} — {{ data.today.strftime('%d.%m.%Y') }}</span>
-            </div>
-            {% set peak = data.daily_messages|max %}
-            {% if peak %}
-                <div class="chart-scroll" tabindex="0" role="region" aria-label="График по дням текущего месяца">
-                    <ol class="daily-chart">
-                        {% for count in data.daily_messages %}
-                            <li>
-                                <span class="bar-track">
-                                    <span class="bar-value"><span class="sr-only">{{ loop.index }} числа, сообщений </span>{{ count }}</span>
-                                    <span class="bar" style="height: {{ 100 * count / peak }}px" aria-hidden="true"></span>
-                                </span>
-                                <span class="day-tick" aria-hidden="true">{{ loop.index }}</span>
-                            </li>
-                        {% endfor %}
-                    </ol>
+                <h2 id="activity-heading">Активность чата</h2>
+                <div class="periods presets" role="group" aria-label="Быстрый выбор периода">
+                    <button type="button" data-days="7" aria-pressed="false">7 дней</button>
+                    <button type="button" data-days="30" aria-pressed="false">30 дней</button>
+                    <button type="button" data-days="month" aria-pressed="true">Этот месяц</button>
                 </div>
-            {% else %}
-                <p class="empty-chart">В этом месяце сообщений пока нет.</p>
-            {% endif %}
+            </div>
+            <form class="chart-filters" action="{{ url_for('stats_chart') }}" data-today="{{ data.today }}" data-month="{{ data.month_start }}">
+                <label>Участник
+                    <select name="user">
+                        <option value="">Весь чат</option>
+                        {% for user in data.users %}
+                            <option value="{{ user.id }}">@{{ user.username_plain }} · ID {{ user.id }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>С даты<input name="start" type="date" required max="{{ data.today }}" value="{{ data.month_start }}"></label>
+                <label>По дату<input name="end" type="date" required max="{{ data.today }}" value="{{ data.today }}"></label>
+                <button class="chart-apply" type="submit">Показать</button>
+            </form>
+            <p class="chart-status" role="status"></p>
+            <div id="chart-result">{% include '_activity_chart.html' %}</div>
         </section>
 
         <section class="panel" aria-labelledby="participants-heading">
@@ -124,6 +125,7 @@
             </p>
         </section>
     </main>
+    <script defer src="{{ url_for('static', filename='activity.js') }}"></script>
     <script>
         const tableBody = document.querySelector('tbody');
         const rows = Array.from(tableBody.rows);

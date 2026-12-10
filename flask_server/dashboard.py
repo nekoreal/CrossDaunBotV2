@@ -1,6 +1,7 @@
 import json
 
 from flask import Flask, config, render_template, request, redirect, url_for
+from sqlalchemy import func
 from datetime import date, timedelta, datetime
 from config import TELEGRAM_TOKEN
 from rabbitmq import queue_sender
@@ -109,9 +110,9 @@ def stats():
         stats_month = session.query(DailyStatistic).filter(
             DailyStatistic.date.between(month_start, today)
         ).all()
-        daily_messages = [0] * today.day
+        daily_messages = defaultdict(int)
         for stat in stats_month:
-            daily_messages[stat.date.day - 1] += stat.total
+            daily_messages[stat.date] += stat.total
  
         month_map = aggregate_list(stats_month)  
 
@@ -143,14 +144,61 @@ def stats():
     
     data={
         "users": users_data,
-        "today_msg_count": daily_messages[-1],
-        "daily_messages": daily_messages,
+        "today_msg_count": daily_messages[today],
         "month_start": month_start,
         "today": today,
         "all_time_msg": sum( u['msg_count'] for u in users_data),
         "month_user": max(users_data, key=lambda x: x["month_messages"]) if users_data else None,
     }  
-    return render_template('statistic.html', data=data)
+    return render_template('statistic.html', data=data, chart=activity_chart(month_start, today, daily_messages))
+
+
+def activity_chart(start, end, daily):
+    days = (end - start).days + 1
+    pattern, unit = '%d.%m', 'По дням'
+    if days > 1096:
+        pattern, unit = '%Y', 'По годам'
+    elif days > 92:
+        pattern, unit = '%m.%Y', 'По месяцам'
+    elif start.year != end.year:
+        pattern = '%d.%m.%Y'
+    counts = {}
+    cursor = start
+    while cursor <= end:
+        counts[cursor.strftime(pattern)] = 0
+        if days > 1096:
+            cursor = date(cursor.year + 1, 1, 1)
+        elif days > 92:
+            cursor = (cursor.replace(day=1) + timedelta(days=32)).replace(day=1)
+        else:
+            cursor += timedelta(days=1)
+    for day, count in daily.items():
+        counts[day.strftime(pattern)] += count
+    return dict(points=counts.items(),
+                peak=max(counts.values()), total=sum(counts.values()), start=start, end=end,
+                unit=unit)
+
+
+@app.get('/stats/chart')
+def stats_chart():
+    try:
+        start = date.fromisoformat(request.args.get('start', ''))
+        end = date.fromisoformat(request.args.get('end', ''))
+        user_id = int(request.args['user']) if request.args.get('user') else None
+    except ValueError:
+        return 'Проверьте даты и участника.', 400
+    if not start <= end <= date.today():
+        return 'Начало периода должно быть до его конца, а конец — не позже сегодня.', 400
+    with session_scope() as session:
+        if user_id is not None and (not 0 < user_id <= 2147483647 or not session.get(TelegramUser, user_id)):
+            return 'Участник не найден.', 400
+        s = DailyStatistic
+        query = session.query(s.date, func.sum(s.msg_count + s.photo_count + s.video_count +
+                                                s.sticker_count + s.nya_count)).filter(s.date.between(start, end))
+        if user_id is not None:
+            query = query.filter(s.user_id == user_id)
+        daily = dict(query.group_by(s.date).all())
+    return render_template('_activity_chart.html', chart=activity_chart(start, end, daily))
 
 def run_flask():
     app.run(debug=False, host='0.0.0.0', port=FLASK_PORT)
