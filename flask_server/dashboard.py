@@ -19,7 +19,6 @@ from telegram_bot.bot import bot
 from config import TELEGRAM_CHAT_ID, FLASK_SECRET_KEY , FLASK_PORT
 from telegram_bot.tg_utils.avatar import get_and_resize_chat_photo
 from telegram_bot.handlers.statistics import get_day_msg_count
-from sqlalchemy import func
 app = Flask(__name__)
 app.config["TELEGRAM_BOT_TOKEN"] = TELEGRAM_TOKEN
 app.config["SECRET_KEY"] = FLASK_SECRET_KEY  
@@ -100,20 +99,19 @@ def stats():
                  body=user_data,
                  )
 
-    today=date.today()
-    month_start = today.replace(day=1) 
+    today = date.today()
+    month_start = today.replace(day=1)
 
     
     with session_scope() as session:
         users = session.query(TelegramUser).all()
  
-        min_date_result = session.query(func.min(DailyStatistic.date)).scalar()
-        all_time_start = min_date_result or today
- 
-        stats_today = session.query(DailyStatistic).filter(DailyStatistic.date == today).all()
-        stats_month = session.query(DailyStatistic).filter(DailyStatistic.date >= month_start).all()
-         
-        today_msg =  sum( s.total for s in stats_today ) 
+        stats_month = session.query(DailyStatistic).filter(
+            DailyStatistic.date.between(month_start, today)
+        ).all()
+        daily_messages = [0] * today.day
+        for stat in stats_month:
+            daily_messages[stat.date.day - 1] += stat.total
  
         month_map = aggregate_list(stats_month)  
 
@@ -145,11 +143,14 @@ def stats():
     
     data={
         "users": users_data,
-        "today_msg_count": today_msg, 
+        "today_msg_count": daily_messages[-1],
+        "daily_messages": daily_messages,
+        "month_start": month_start,
+        "today": today,
         "all_time_msg": sum( u['msg_count'] for u in users_data),
         "month_user": max(users_data, key=lambda x: x["month_messages"]) if users_data else None,
     }  
-    return render_template('index.html', data=data, reverse=True)
+    return render_template('statistic.html', data=data)
 
 def run_flask():
     app.run(debug=False, host='0.0.0.0', port=FLASK_PORT)

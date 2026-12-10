@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Статистика чата · CrossDaun</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    {% macro avatar(user) -%}
+        <span class="avatar" aria-hidden="true">
+            {{ (user.username_plain|string|first|upper) or '?' }}
+            {% if user.avatar %}
+                <img src="{{ user.avatar }}" alt="" loading="lazy" onerror="this.hidden = true">
+            {% endif %}
+        </span>
+    {%- endmacro %}
+    {% macro counter(alltime, month) -%}
+        <span data-alltime="{{ alltime }}" data-month="{{ month }}">{{ alltime }}</span>
+    {%- endmacro %}
+    <main>
+        <header class="page-header">
+            <div>
+                <span class="brand" lang="en">CrossDaun</span>
+                <h1>Статистика чата</h1>
+            </div>
+            <a class="btn-home" href="{{ url_for('index_home') }}">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                Главная
+            </a>
+        </header>
+
+        <section class="summary" aria-label="Сводка по чату">
+            <div class="summary-card">
+                <h2>Всего сообщений</h2>
+                <p class="stat-value">{{ data.all_time_msg or 0 }}</p>
+            </div>
+            <div class="summary-card today">
+                <h2>Сообщений сегодня</h2>
+                <p class="stat-value">{{ data.today_msg_count or 0 }}</p>
+            </div>
+            <div class="summary-card leader">
+                <h2>Топ месяца</h2>
+                {% if data.month_user %}
+                    <p class="leader-name">{{ avatar(data.month_user) }} <span>@{{ data.month_user.username_plain }}</span></p>
+                {% else %}
+                    <p class="leader-name">Нет данных</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="panel activity" aria-labelledby="activity-heading">
+            <div class="panel-heading">
+                <h2 id="activity-heading">Сообщения по дням</h2>
+                <span class="date-range">{{ data.month_start.strftime('%d.%m') }} — {{ data.today.strftime('%d.%m.%Y') }}</span>
+            </div>
+            {% set peak = data.daily_messages|max %}
+            {% if peak %}
+                <div class="chart-scroll" tabindex="0" role="region" aria-label="График по дням текущего месяца">
+                    <ol class="daily-chart">
+                        {% for count in data.daily_messages %}
+                            <li>
+                                <span class="bar-track">
+                                    <span class="bar-value"><span class="sr-only">{{ loop.index }} числа, сообщений </span>{{ count }}</span>
+                                    <span class="bar" style="height: {{ 100 * count / peak }}px" aria-hidden="true"></span>
+                                </span>
+                                <span class="day-tick" aria-hidden="true">{{ loop.index }}</span>
+                            </li>
+                        {% endfor %}
+                    </ol>
+                </div>
+            {% else %}
+                <p class="empty-chart">В этом месяце сообщений пока нет.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel" aria-labelledby="participants-heading">
+            <div class="panel-heading">
+                <h2 id="participants-heading">Участники</h2>
+                <div class="periods" role="group" aria-label="Период статистики участников">
+                    <button type="button" data-period="alltime" aria-pressed="true">За всё время</button>
+                    <button type="button" data-period="month" aria-pressed="false">За месяц</button>
+                </div>
+            </div>
+            <div class="search">
+                <input type="search" id="search" aria-label="Поиск по имени или ID" placeholder="Поиск по имени или ID">
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Таблица участников">
+                <table aria-labelledby="participants-heading">
+                    <thead>
+                        <tr>
+                            {% for key, label in [('name', 'Участник'), ('id', 'ID'), ('messages', 'Сообщения'), ('media', 'Медиа'), ('stickers', 'Стикеры'), ('nya', 'nya')] %}
+                                <th scope="col"{% if key == 'messages' %} aria-sort="descending"{% endif %}>
+                                    <button type="button" data-sort="{{ key }}">{{ label }}</button>
+                                </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in data.users %}
+                            <tr>
+                                <th scope="row" data-key="name">
+                                    <span class="participant">{{ avatar(user) }} <span class="username">@{{ user.username_plain }}</span></span>
+                                </th>
+                                <td data-key="id">{{ user.id }}</td>
+                                <td data-key="messages">{{ counter(user.msg_count, user.month_messages) }}</td>
+                                <td data-key="media">
+                                    <span class="media-pair">
+                                        <span title="Фото"><span class="media-icon" aria-hidden="true">🖼️</span><span class="sr-only">Фото </span>{{ counter(user.photo_count, user.month_photos) }}</span>
+                                        <span title="Видео"><span class="media-icon" aria-hidden="true">🎥</span><span class="sr-only">Видео </span>{{ counter(user.video_count, user.month_videos) }}</span>
+                                    </span>
+                                </td>
+                                <td data-key="stickers">{{ counter(user.sticker_count, user.month_stickers) }}</td>
+                                <td data-key="nya">{{ counter(user.nya_count, user.month_nya) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="empty" role="status"{% if data.users %} hidden{% endif %}>
+                {{ 'Участники не найдены' if data.users else 'Пока нет участников' }}
+            </p>
+        </section>
+    </main>
+    <script>
+        const tableBody = document.querySelector('tbody');
+        const rows = Array.from(tableBody.rows);
+        const search = document.getElementById('search');
+        const empty = document.querySelector('.empty');
+        const sortButtons = document.querySelectorAll('[data-sort]');
+        const periodButtons = document.querySelectorAll('[data-period]');
+        const counters = tableBody.querySelectorAll('[data-alltime]');
+        let period = 'alltime';
+        let sortKey = 'messages';
+        let ascending = false;
+
+        function sortRows() {
+            const values = rows.map(row => {
+                const cell = row.querySelector(`[data-key="${sortKey}"]`);
+                let value;
+                if (sortKey === 'name') {
+                    value = cell.querySelector('.username').textContent;
+                } else if (sortKey === 'id') {
+                    value = Number(cell.textContent);
+                } else {
+                    value = Array.from(cell.querySelectorAll('[data-alltime]'))
+                        .reduce((sum, counter) => sum + Number(counter.dataset[period]), 0);
+                }
+                return { row, value };
+            });
+            values.sort((a, b) => {
+                const diff = sortKey === 'name' ? a.value.localeCompare(b.value, 'ru') : a.value - b.value;
+                return ascending ? diff : -diff;
+            });
+            tableBody.append(...values.map(item => item.row));
+        }
+
+        for (const button of sortButtons) {
+            button.addEventListener('click', () => {
+                const key = button.dataset.sort;
+                ascending = key === sortKey ? !ascending : key === 'name' || key === 'id';
+                sortKey = key;
+                document.querySelector('th[aria-sort]').removeAttribute('aria-sort');
+                button.closest('th').setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+                sortRows();
+            });
+        }
+        for (const button of periodButtons) {
+            button.addEventListener('click', () => {
+                period = button.dataset.period;
+                for (const option of periodButtons) option.setAttribute('aria-pressed', String(option === button));
+                for (const counter of counters) counter.textContent = counter.dataset[period];
+                sortRows();
+            });
+        }
+        search.addEventListener('input', () => {
+            const query = search.value.trim().toLowerCase();
+            for (const row of rows) {
+                const name = row.querySelector('.username').textContent.toLowerCase();
+                const id = row.querySelector('[data-key="id"]').textContent;
+                row.hidden = !(name.includes(query) || id.includes(query));
+            }
+            empty.hidden = rows.some(row => !row.hidden);
+        });
+    </script>
+</body>
+</html>
