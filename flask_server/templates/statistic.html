@@ -53,7 +53,7 @@
 
         <section class="panel activity" aria-labelledby="activity-heading">
             <div class="panel-heading">
-                <h2 id="activity-heading">Активность чата</h2>
+                <h2 id="activity-heading" tabindex="-1">Активность чата</h2>
                 <div class="periods presets" role="group" aria-label="Быстрый выбор периода">
                     <button type="button" data-days="7" aria-pressed="false">7 дней</button>
                     <button type="button" data-days="30" aria-pressed="false">30 дней</button>
@@ -65,15 +65,18 @@
                     <select name="user">
                         <option value="">Весь чат</option>
                         {% for user in data.users %}
-                            <option value="{{ user.id }}">@{{ user.username_plain }} · ID {{ user.id }}</option>
+                            <option value="{{ user.id }}" data-name="@{{ user.username_plain }}"
+                                    data-avatar="{{ url_for('poker_bp.avatar', tg_id=user.tg_id) }}">@{{ user.username_plain }} · ID {{ user.id }}</option>
                         {% endfor %}
                     </select>
                 </label>
                 <label>С даты<input name="start" type="date" required max="{{ data.today }}" value="{{ data.month_start }}"></label>
                 <label>По дату<input name="end" type="date" required max="{{ data.today }}" value="{{ data.today }}"></label>
-                <button class="chart-apply" type="submit">Показать</button>
             </form>
-            <p class="chart-status" role="status"></p>
+            <div class="chart-feedback">
+                <p class="chart-status" role="status"></p>
+                <button class="chart-retry" type="button" hidden>Повторить</button>
+            </div>
             <div id="chart-result">{% include '_activity_chart.html' %}</div>
         </section>
 
@@ -103,7 +106,10 @@
                         {% for user in data.users %}
                             <tr>
                                 <th scope="row" data-key="name">
-                                    <span class="participant">{{ avatar(user) }} <span class="username">@{{ user.username_plain }}</span></span>
+                                    <button class="participant" type="button" data-chart-user="{{ user.id }}"
+                                            aria-pressed="false" title="Открыть диаграмму участника">
+                                        {{ avatar(user) }} <span class="username">@{{ user.username_plain }}</span>
+                                    </button>
                                 </th>
                                 <td data-key="id">{{ user.id }}</td>
                                 <td data-key="messages">{{ counter(user.msg_count, user.month_messages) }}</td>
@@ -134,6 +140,8 @@
         const sortButtons = document.querySelectorAll('[data-sort]');
         const periodButtons = document.querySelectorAll('[data-period]');
         const counters = tableBody.querySelectorAll('[data-alltime]');
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const rowAnimations = new Map();
         let period = 'alltime';
         let sortKey = 'messages';
         let ascending = false;
@@ -159,8 +167,46 @@
             tableBody.append(...values.map(item => item.row));
         }
 
+        function stopRowAnimations() {
+            for (const animation of rowAnimations.values()) animation.cancel();
+            rowAnimations.clear();
+        }
+
+        function changePeriod(button) {
+            if (period === button.dataset.period) return;
+
+            const previousTops = new Map();
+            if (!reducedMotion.matches) {
+                for (const row of rows) {
+                    if (!row.hidden) previousTops.set(row, row.getBoundingClientRect().top);
+                }
+            }
+            stopRowAnimations();
+
+            period = button.dataset.period;
+            for (const option of periodButtons) option.setAttribute('aria-pressed', String(option === button));
+            for (const counter of counters) counter.textContent = counter.dataset[period];
+            sortRows();
+
+            // Start from the on-screen position, including any interrupted movement.
+            const moves = Array.from(previousTops, ([row, top]) => [row, top - row.getBoundingClientRect().top]);
+            for (const [row, offset] of moves) {
+                if (Math.abs(offset) < 1) continue;
+                const animation = row.animate(
+                    [{ transform: `translateY(${offset}px)` }, { transform: 'translateY(0)' }],
+                    { duration: 360, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+                );
+                rowAnimations.set(row, animation);
+                animation.onfinish = () => {
+                    if (rowAnimations.get(row) === animation) rowAnimations.delete(row);
+                };
+            }
+        }
+
+        reducedMotion.addEventListener('change', stopRowAnimations);
         for (const button of sortButtons) {
             button.addEventListener('click', () => {
+                stopRowAnimations();
                 const key = button.dataset.sort;
                 ascending = key === sortKey ? !ascending : key === 'name' || key === 'id';
                 sortKey = key;
@@ -170,14 +216,10 @@
             });
         }
         for (const button of periodButtons) {
-            button.addEventListener('click', () => {
-                period = button.dataset.period;
-                for (const option of periodButtons) option.setAttribute('aria-pressed', String(option === button));
-                for (const counter of counters) counter.textContent = counter.dataset[period];
-                sortRows();
-            });
+            button.addEventListener('click', () => changePeriod(button));
         }
         search.addEventListener('input', () => {
+            stopRowAnimations();
             const query = search.value.trim().toLowerCase();
             for (const row of rows) {
                 const name = row.querySelector('.username').textContent.toLowerCase();

@@ -3,21 +3,46 @@
         <strong>{{ chart.total }}</strong> сообщений
         <span>{{ chart.unit }} · {{ chart.start.strftime('%d.%m.%Y') }} — {{ chart.end.strftime('%d.%m.%Y') }}</span>
     </div>
-    <span class="chart-scope">{{ scope or 'Весь чат' }}</span>
+    <div class="chart-scope">
+        <span class="avatar" aria-hidden="true" hidden>
+            <span class="avatar-initial"></span>
+            <img alt="" hidden>
+        </span>
+        <span class="chart-name">Весь чат</span>
+    </div>
 </div>
 {% if chart.peak %}
     <div class="chart-scroll" tabindex="0" role="region" aria-label="Количество сообщений за выбранный период">
         <ol class="daily-chart">
-            {% for label, count in chart.points %}
-                <li title="{{ label }} · Сообщений: {{ count }}">
-                    <span class="bar-track">
-                        <span class="bar-value"><span class="sr-only">Сообщений </span>{{ count }}</span>
-                        <span class="bar" style="height: {{ 100 * count / chart.peak }}px; --delay: {{ [loop.index0, 12]|min * 16 }}ms" aria-hidden="true"></span>
-                    </span>
-                    <span class="day-tick">{{ label }}</span>
+            {% for label, count, values in chart.points %}
+                <li>
+                    <button class="chart-point" type="button" tabindex="{{ '0' if loop.first else '-1' }}"
+                            data-counts="{{ values|join(',') }}" aria-describedby="chart-breakdown"
+                            aria-label="{{ label }}, всего {{ count }}">
+                        <span class="bar-track" aria-hidden="true">
+                            <span class="bar-value">{{ count }}</span>
+                            <span class="bar" style="height: {{ 100 * count / chart.peak }}px; --delay: {{ [loop.index0, 12]|min * 16 }}ms">
+                                {% for field, name in chart.types %}
+                                    {% set value = values[loop.index0] %}
+                                    {% if value %}
+                                        <span data-kind="{{ field }}" style="flex-grow: {{ value }}"></span>
+                                    {% endif %}
+                                {% endfor %}
+                            </span>
+                        </span>
+                        <span class="day-tick" aria-hidden="true">{{ label }}</span>
+                    </button>
                 </li>
             {% endfor %}
         </ol>
+    </div>
+    <div class="chart-breakdown" id="chart-breakdown">
+        <span class="breakdown-date"></span>
+        <ul class="chart-legend">
+            {% for field, name in chart.types %}
+                <li><span class="legend-swatch" data-kind="{{ field }}" aria-hidden="true"></span>{{ name }} <b></b></li>
+            {% endfor %}
+        </ul>
     </div>
 {% else %}
     <p class="empty-chart">За выбранный период сообщений нет.</p>

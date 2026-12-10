@@ -46,6 +46,14 @@ app.register_blueprint(tagsetting_bp)
 
 from collections import defaultdict
 
+ACTIVITY_TYPES = (
+    ("msg_count", "Текст"),
+    ("photo_count", "Фото"),
+    ("video_count", "Видео"),
+    ("sticker_count", "Стикеры"),
+    ("nya_count", "nya"),
+)
+
 def aggregate_list(stats_list):
             agg = defaultdict(lambda: {"msg":0,"photo":0,"video":0,"sticker":0,"nya":0,"total":0})
             for s in stats_list:
@@ -110,9 +118,11 @@ def stats():
         stats_month = session.query(DailyStatistic).filter(
             DailyStatistic.date.between(month_start, today)
         ).all()
-        daily_messages = defaultdict(int)
+        daily_activity = defaultdict(lambda: [0] * len(ACTIVITY_TYPES))
         for stat in stats_month:
-            daily_messages[stat.date] += stat.total
+            counts = daily_activity[stat.date]
+            for index, (field, _) in enumerate(ACTIVITY_TYPES):
+                counts[index] += getattr(stat, field)
  
         month_map = aggregate_list(stats_month)  
 
@@ -144,13 +154,13 @@ def stats():
     
     data={
         "users": users_data,
-        "today_msg_count": daily_messages[today],
+        "today_msg_count": sum(daily_activity[today]),
         "month_start": month_start,
         "today": today,
         "all_time_msg": sum( u['msg_count'] for u in users_data),
         "month_user": max(users_data, key=lambda x: x["month_messages"]) if users_data else None,
     }  
-    return render_template('statistic.html', data=data, chart=activity_chart(month_start, today, daily_messages))
+    return render_template('statistic.html', data=data, chart=activity_chart(month_start, today, daily_activity))
 
 
 def activity_chart(start, end, daily):
@@ -165,18 +175,23 @@ def activity_chart(start, end, daily):
     counts = {}
     cursor = start
     while cursor <= end:
-        counts[cursor.strftime(pattern)] = 0
+        counts[cursor.strftime(pattern)] = [0] * len(ACTIVITY_TYPES)
         if days > 1096:
             cursor = date(cursor.year + 1, 1, 1)
         elif days > 92:
             cursor = (cursor.replace(day=1) + timedelta(days=32)).replace(day=1)
         else:
             cursor += timedelta(days=1)
-    for day, count in daily.items():
-        counts[day.strftime(pattern)] += count
-    return dict(points=counts.items(),
-                peak=max(counts.values()), total=sum(counts.values()), start=start, end=end,
-                unit=unit)
+    for day, values in daily.items():
+        bucket = counts[day.strftime(pattern)]
+        for index, value in enumerate(values):
+            bucket[index] += value
+    points = [(label, sum(values), values) for label, values in counts.items()]
+    return dict(
+        points=points, peak=max(point[1] for point in points),
+        total=sum(point[1] for point in points), start=start, end=end,
+        unit=unit, types=ACTIVITY_TYPES,
+    )
 
 
 @app.get('/stats/chart')
@@ -193,11 +208,11 @@ def stats_chart():
         if user_id is not None and (not 0 < user_id <= 2147483647 or not session.get(TelegramUser, user_id)):
             return 'Участник не найден.', 400
         s = DailyStatistic
-        query = session.query(s.date, func.sum(s.msg_count + s.photo_count + s.video_count +
-                                                s.sticker_count + s.nya_count)).filter(s.date.between(start, end))
+        totals = [func.sum(getattr(s, field)) for field, _ in ACTIVITY_TYPES]
+        query = session.query(s.date, *totals).filter(s.date.between(start, end))
         if user_id is not None:
             query = query.filter(s.user_id == user_id)
-        daily = dict(query.group_by(s.date).all())
+        daily = {day: values for day, *values in query.group_by(s.date)}
     return render_template('_activity_chart.html', chart=activity_chart(start, end, daily))
 
 def run_flask():
