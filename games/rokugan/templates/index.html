@@ -1,0 +1,43 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Игровой стол</title>
+<link rel="stylesheet" href="/static/style.css">
+<script id="telegram-sdk" async src="https://telegram.org/js/telegram-web-app.js"></script>
+<script type="module" src="/static/table.js"></script>
+</head>
+<body>
+<main>
+<header>Настольная стратегия</header>
+<h1>Игровой стол</h1>
+<p id="status" role="status">Подключение…</p>
+<form id="guest" hidden>
+  <label for="guest-name">Ваше имя</label>
+  <input id="guest-name" name="name" autocomplete="nickname" required maxlength="40">
+  <button type="submit">Продолжить</button>
+</form>
+<div id="lobby" hidden>
+  <p>Создайте комнату и отправьте ссылку друзьям.</p>
+  <button id="create-room" type="button">Создать комнату</button>
+</div>
+<section id="room-info" hidden>
+  <label for="invite-link">Ссылка на комнату</label>
+  <input id="invite-link" readonly>
+  <button id="copy-link" type="button">Скопировать</button>
+  <span id="copy-status" role="status"></span>
+  <p><a href="/">На главную</a></p>
+</section>
+<div class="game-layout">
+<section hidden id="board"></section>
+<section id="table" hidden>
+  <h2>Участники</h2>
+  <ol id="players"></ol>
+  <div id="actions"></div>
+</section>
+</div>
+<p role="alert" id="error"></p>
+</main>
+</body>
+</html>

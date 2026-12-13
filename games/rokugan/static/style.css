@@ -1,0 +1,50 @@
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;min-height:100vh;background:#203d39;color:#243b34;font:1rem/1.6 Inter,Arial,sans-serif;padding:clamp(8px,3vw,40px)}
+main {max-width:1440px;margin:auto;background:#faf5e8;padding:clamp(12px,2.5vw,35px);border-top:6px solid #ae7753;box-shadow:0 12px 40px #13272266}
+header {text-transform:uppercase;letter-spacing:.14em;color:#775c42;font-size:.8rem}
+h1,h2 {font-family:"PT Serif",Georgia,serif;font-weight:normal}
+h1 {font-size:clamp(40px,7vw,66px);margin:.18em 0;line-height:1.15}
+section {border-top:1px solid #c8c0ab;margin-top:30px}
+li {padding:8px 0;border-bottom:1px solid #ded7c6}
+button,a {font:inherit;background:#31594d;color:white;border:0;border-radius:4px;padding:9px 15px;margin:6px;cursor:pointer}
+input {font:inherit;border:1px solid #aeb8a9;background:#fffdf6;color:inherit;border-radius:4px;padding:7px;max-width:100%}
+#invite-link {width:min(100%,38rem)}
+#room-info a {display:inline-block}
+.game-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,325px);gap:clamp(12px,2vw,25px)}
+.game-layout #table {grid-column:2}
+.game-layout #board {grid-column:1}
+.game-layout section {grid-row:1;min-width:0}
+#actions select {display:block;width:100%;max-width:100%;margin:2px 0;padding:7px;background:#fffdf6;color:inherit;border:1px solid #aeb8a9;border-radius:4px}
+#players {padding-inline-start:23px}
+#error {color:#963f32}
+label {display:block;margin:8px 0} select {margin:4px;padding:7px;max-width:95%} .grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px} .grid>div {white-space:pre-line;overflow-wrap:anywhere;background:#dce4d6;padding:6px;border:1px solid #aeb8a9;font-size:clamp(11px,2vw,14px)} details {margin:12px 0}
+.game-map {display:block;width:100%;border:1px solid #66513a;background:#557278}
+.map-frame {min-width:0;overflow-x:auto}
+.map-zoom {display:none}
+.map-hit {fill:transparent;stroke:transparent;stroke-width:5;cursor:pointer}
+.map-hit:hover,.map-hit:focus-visible,.map-hit[aria-pressed=true] {stroke:#fff4c2}
+.map-honor {text-anchor:middle;font:bold 28px Georgia,serif;fill:#f8d477;stroke:#472f1c;stroke-width:3;paint-order:stroke}
+.control-marker,.order-marker {stroke:#392a21;stroke-width:3}
+.control-label,.order-label {font:bold 17px Inter,Arial,sans-serif;fill:#1b2421;text-anchor:middle}
+.order-arrow {fill:none;stroke:#eefbff;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px #132c35)}
+button:disabled {opacity:.55;cursor:default}
+.board-with-cards {display:grid;grid-template-columns:minmax(0,1fr) clamp(76px,16vw,145px);gap:4px;background:#4d4034;padding:5px}
+.region-slots {list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.region-slots.right {grid-template-rows:repeat(7,minmax(0,1fr))}
+.region-slots.bottom {grid-template-columns:repeat(4,minmax(0,1fr))}
+.region-slots li {background:linear-gradient(120deg,#16110e55,#16110e99),var(--region-color);border:1px solid #dec59d72;border-radius:3px;padding:3px 5px;color:#fff6e1;font-size:clamp(.55rem,1.4vw,.8rem);line-height:1.15;overflow-wrap:anywhere}
+.region-slots small {display:block;font-size:inherit}
+.card-note {padding:6px 9px;background:#ede3c7;border-left:3px solid #ad7954;margin:6px 0}
+@media(max-width:960px) {
+  .game-layout {display:block}
+  #actions button {margin-left:0}
+}
+@media(max-width:560px) {
+  .map-zoom {display:inline-block;margin:0 0 6px}
+  .map-frame.zoomed .game-map {width:700px;max-width:none}
+  .board-with-cards {grid-template-columns:minmax(0,1fr)}
+  .region-slots.right {grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto}
+  .region-slots.bottom {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .region-slots li {font-size:.68rem}
+}

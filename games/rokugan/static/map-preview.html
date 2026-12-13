@@ -1,0 +1,81 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пределы приливов — карта</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#352b21; background:#ddd0b5; font:16px/1.5 system-ui,sans-serif }
+main { max-width:1420px; margin:auto; padding:clamp(12px,3vw,40px) }
+h1,h2 { font-family:Georgia,serif; font-weight:normal; line-height:1.1 }
+h1 { margin:0; font-size:clamp(36px,6vw,68px) }
+article { display:grid; grid-template-columns:minmax(0,4fr) minmax(210px,1fr); margin:24px 0; border:1px solid #877259; background:#f4ead2; box-shadow:0 12px 32px #49372630 }
+.board { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) clamp(58px,9vw,115px); gap:5px; padding:6px; background:#4d4034 }
+.board > svg { width:100%; display:block; border:1px solid #332a21 }
+aside { padding:22px; border-left:1px solid #877259 }
+aside p { white-space:pre-line }
+.marker { cursor:pointer; outline:none }
+.marker-hit { fill:transparent; stroke:transparent; stroke-width:4 }
+.marker:hover .marker-hit,.marker:focus-visible .marker-hit,.marker[aria-pressed=true] .marker-hit { stroke:#fff0bd; stroke-dasharray:6 4 }
+.honor-star { fill:#f6d078; stroke:#462e1d; stroke-width:2.5; stroke-linejoin:round; paint-order:stroke }
+.slots { list-style:none; margin:0; padding:0; display:grid; gap:5px }
+.slots.right { grid-template-rows:repeat(7,minmax(0,1fr)) }
+.slots.bottom { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.slot { min-width:0; display:grid; grid-template-columns:42% 1fr; min-height:27px; text-align:center; color:#fff3d4; font:600 clamp(8px,1vw,12px)/1.05 Georgia,serif }
+.slots.bottom .slot { grid-template-columns:1fr; grid-template-rows:27px 24px }
+.slot-symbol { min-width:0; display:grid; place-items:center; background:repeating-linear-gradient(45deg,#77654918 0 1px,transparent 1px 4px),linear-gradient(115deg,#ffffff22,#20150e44),var(--region); border:1px solid #dfbf8188; border-radius:5px 0 0 5px }
+.slot-symbol svg { width:min(88%,35px); display:block }
+.slot-back { display:grid; place-items:center; min-width:0; padding:2px; border:1px solid #b2966b88; border-radius:0 5px 5px 0; background:repeating-linear-gradient(35deg,#c1a07616 0 1px,transparent 1px 6px),radial-gradient(ellipse at 32% 40%,#695743,#352a25 75%); overflow-wrap:anywhere }
+.slots.bottom .slot-symbol { border-radius:5px 5px 0 0 }
+.slots.bottom .slot-back { border-radius:0 0 5px 5px }
+select { width:100%; margin-top:5px; font:inherit; color:inherit; border:1px solid #928e7d; background:#fffaf0; padding:7px; border-radius:4px }
+button { font:inherit; padding:5px 9px; border:1px solid #928e7d; border-radius:4px; color:inherit; background:#fffaf0; cursor:pointer; margin:5px 5px 0 0 }
+.placement-ghost { stroke:#182f39; stroke-width:4; fill:#d7eff3 }
+.target-ring { stroke:#d9f5f9; stroke-width:4; fill:none }
+.route-under { stroke:#172c35; stroke-width:13; fill:none; stroke-linecap:round; stroke-linejoin:round }
+.route-light { stroke:#bdeaf2; stroke-width:6; fill:none; stroke-linecap:round; stroke-linejoin:round }
+@media(max-width:780px){article{grid-template-columns:1fr}aside{border-left:0;border-top:1px solid #877259}}
+</style>
+<script type="module" src="./map-preview.mjs"></script>
+</head>
+<body>
+<main>
+<h1>Пределы приливов</h1>
+<p>Выберите герб, звёзды или стрелку на карте. Все территории также доступны в списке.</p>
+<article>
+<div class="board">
+<svg viewBox="0 0 1536 1024" aria-label="Карта кланов, острова и пустынных земель" role="group">
+<image href="./map-terrain.png" width="1536" height="1024" pointer-events="none"/>
+<defs>
+<path id="honor-star" d="M0-11 3.4-3.5 11-3 5.4 2.1 6.9 9.5 0 5.8-6.9 9.5-5.4 2.1-11-3-3.4-3.5Z"/>
+</defs>
+<g id="honor-labels" aria-hidden="true" pointer-events="none"></g>
+<g id="markers"></g>
+<g id="placement-drawing" aria-hidden="true" pointer-events="none"></g>
+</svg>
+<ul id="right-slots" class="slots right" aria-label="Ячейки карт кланов"></ul>
+<ul id="bottom-slots" class="slots bottom" aria-label="Ячейки карт нейтральных земель"></ul>
+</div>
+<aside>
+<label for="province">Территория</label>
+<select id="province"></select>
+<div aria-live="polite"><h2 id="name"></h2><p id="details"></p></div>
+<label for="slot-kind">Пример размещения</label>
+<select id="slot-kind">
+<option value="inspect">Просмотр карты</option>
+<option value="center">В центре провинции</option>
+<option value="land">Атака по суше</option>
+<option value="coast">Атака с моря</option>
+</select>
+<div id="land-options" hidden>
+<label for="attack-target">Цель атаки</label>
+<select id="attack-target"></select>
+<button id="reverse" type="button">Развернуть стрелку</button>
+</div>
+<p id="placement-status" aria-live="polite"></p>
+</aside>
+</article>
+</main>
+</body>
+</html>

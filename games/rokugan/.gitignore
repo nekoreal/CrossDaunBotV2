@@ -1,0 +1,11 @@
+.env
+.deploy/
+.venv/
+instance/
+__pycache__/
+*.pyc
+
+!/.dockerignore
+!/requirements.txt
+!/static/*.json
+!/static/*.png

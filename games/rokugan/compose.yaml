@@ -1,0 +1,20 @@
+name: rokugan-crossdaun
+services:
+  game:
+    build: .
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:-}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+    ports:
+      - "127.0.0.1:8010:8000"
+    volumes:
+      - games:/app/instance
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 8
+      start_period: 10s
+    restart: unless-stopped
+volumes:
+  games: {}

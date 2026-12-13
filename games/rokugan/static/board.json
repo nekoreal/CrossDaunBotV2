@@ -1,0 +1,940 @@
+{
+  "provinces": [
+    {
+      "id": 1,
+      "region": "unicorn",
+      "name": "Единорог · западная провинция",
+      "clan": "Единорог",
+      "capital": false,
+      "stars": 1,
+      "starPosition": [
+        172,
+        151
+      ],
+      "x": 172,
+      "y": 151,
+      "coastal": true
+    },
+    {
+      "id": 2,
+      "region": "unicorn",
+      "name": "Единорог · столица",
+      "clan": "Единорог",
+      "capital": true,
+      "stars": 2,
+      "starPosition": [
+        293,
+        183
+      ],
+      "x": 293,
+      "y": 234,
+      "coastal": false
+    },
+    {
+      "id": 3,
+      "region": "unicorn",
+      "name": "Единорог · восточная провинция",
+      "clan": "Единорог",
+      "capital": false,
+      "stars": 3,
+      "starPosition": [
+        465,
+        238
+      ],
+      "x": 465,
+      "y": 238,
+      "coastal": false
+    },
+    {
+      "id": 4,
+      "region": "dragon",
+      "name": "Дракон · западная провинция",
+      "clan": "Дракон",
+      "capital": false,
+      "stars": 1,
+      "starPosition": [
+        622,
+        161
+      ],
+      "x": 622,
+      "y": 161,
+      "coastal": false
+    },
+    {
+      "id": 5,
+      "region": "dragon",
+      "name": "Дракон · столица",
+      "clan": "Дракон",
+      "capital": true,
+      "stars": 2,
+      "starPosition": [
+        775,
+        218
+      ],
+      "x": 775,
+      "y": 272,
+      "coastal": false
+    },
+    {
+      "id": 6,
+      "region": "dragon",
+      "name": "Дракон · восточная провинция",
+      "clan": "Дракон",
+      "capital": false,
+      "stars": 3,
+      "starPosition": [
+        955,
+        218
+      ],
+      "x": 955,
+      "y": 218,
+      "coastal": false
+    },
+    {
+      "id": 7,
+      "region": "phoenix",
+      "name": "Феникс · западная провинция",
+      "clan": "Феникс",
+      "capital": false,
+      "stars": 2,
+      "starPosition": [
+        1103,
+        178
+      ],
+      "x": 1103,
+      "y": 178,
+      "coastal": false
+    },
+    {
+      "id": 8,
+      "region": "phoenix",
+      "name": "Феникс · столица",
+      "clan": "Феникс",
+      "capital": true,
+      "stars": 2,
+      "starPosition": [
+        1226,
+        202
+      ],
+      "x": 1214,
+      "y": 267,
+      "coastal": false
+    },
+    {
+      "id": 9,
+      "region": "phoenix",
+      "name": "Феникс · восточная провинция",
+      "clan": "Феникс",
+      "capital": false,
+      "stars": 1,
+      "starPosition": [
+        1386,
+        226
+      ],
+      "x": 1386,
+      "y": 226,
+      "coastal": false
+    },
+    {
+      "id": 10,
+      "region": "crab",
+      "name": "Краб · западная провинция",
+      "clan": "Краб",
+      "capital": false,
+      "stars": 1,
+      "starPosition": [
+        236,
+        381
+      ],
+      "x": 236,
+      "y": 381,
+      "coastal": true
+    },
+    {
+      "id": 11,
+      "region": "crab",
+      "name": "Краб · столица",
+      "clan": "Краб",
+      "capital": true,
+      "stars": 2,
+      "starPosition": [
+        368,
+        421
+      ],
+      "x": 367,
+      "y": 473,
+      "coastal": true
+    },
+    {
+      "id": 12,
+      "region": "crab",
+      "name": "Краб · восточная провинция",
+      "clan": "Краб",
+      "capital": false,
+      "stars": 2,
+      "starPosition": [
+        514,
+        559
+      ],
+      "x": 514,
+      "y": 559,
+      "coastal": false
+    },
+    {
+      "id": 13,
+      "region": "lion",
+      "name": "Лев · западная провинция",
+      "clan": "Лев",
+      "capital": false,
+      "stars": 2,
+      "starPosition": [
+        589,
+        375
+      ],
+      "x": 589,
+      "y": 375,
+      "coastal": false
+    },
+    {
+      "id": 14,
+      "region": "lion",
+      "name": "Лев · столица",
+      "clan": "Лев",
+      "capital": true,
+      "stars": 2,
+      "starPosition": [
+        757,
+        424
+      ],
+      "x": 758,
+      "y": 478,
+      "coastal": false
+    },
+    {
+      "id": 15,
+      "region": "lion",
+      "name": "Лев · восточная провинция",
+      "clan": "Лев",
+      "capital": false,
+      "stars": 2,
+      "starPosition": [
+        941,
+        447
+      ],
+      "x": 941,
+      "y": 447,
+      "coastal": false
+    },
+    {
+      "id": 16,
+      "region": "crane",
+      "name": "Журавль · западная провинция",
+      "clan": "Журавль",
+      "capital": false,
+      "stars": 2,
+      "starPosition": [
+        679,
+        599
+      ],
+      "x": 679,
+      "y": 599,
+      "coastal": false
+    },
+    {
+      "id": 17,
+      "region": "crane",
+      "name": "Журавль · столица",
+      "clan": "Журавль",
+      "capital": true,
+      "stars": 2,
+      "starPosition": [
+        848,
+        600
+      ],
+      "x": 848,
+      "y": 650,
+      "coastal": true
+    },
+    {
+      "id": 18,
+      "region": "crane",
+      "name": "Журавль · восточная провинция",
+      "clan": "Журавль",
+      "capital": false,
+      "stars": 3,
+      "starPosition": [
+        1011,
+        642
+      ],
+      "x": 1011,
+      "y": 642,
+      "coastal": true
+    },
+    {
+      "id": 19,
+      "region": "scorpion",
+      "name": "Скорпион · южная провинция",
+      "clan": "Скорпион",
+      "capital": false,
+      "stars": 1,
+      "starPosition": [
+        1194,
+        644
+      ],
+      "x": 1194,
+      "y": 644,
+      "coastal": false
+    },
+    {
+      "id": 20,
+      "region": "scorpion",
+      "name": "Скорпион · столица",
+      "clan": "Скорпион",
+      "capital": true,
+      "stars": 2,
+      "starPosition": [
+        1199,
+        452
+      ],
+      "x": 1198,
+      "y": 505,
+      "coastal": false
+    },
+    {
+      "id": 21,
+      "region": "scorpion",
+      "name": "Скорпион · восточная провинция",
+      "clan": "Скорпион",
+      "capital": false,
+      "stars": 3,
+      "starPosition": [
+        1408,
+        421
+      ],
+      "x": 1408,
+      "y": 421,
+      "coastal": false
+    },
+    {
+      "id": 22,
+      "region": "island",
+      "name": "Север острова",
+      "clan": null,
+      "capital": false,
+      "stars": 2,
+      "starPosition": [
+        234,
+        736
+      ],
+      "x": 234,
+      "y": 736,
+      "coastal": true
+    },
+    {
+      "id": 23,
+      "region": "island",
+      "name": "Запад острова",
+      "clan": null,
+      "capital": false,
+      "stars": 1,
+      "starPosition": [
+        165,
+        841
+      ],
+      "x": 165,
+      "y": 841,
+      "coastal": true
+    },
+    {
+      "id": 24,
+      "region": "island",
+      "name": "Восток острова",
+      "clan": null,
+      "capital": false,
+      "stars": 1,
+      "starPosition": [
+        333,
+        841
+      ],
+      "x": 333,
+      "y": 841,
+      "coastal": true
+    },
+    {
+      "id": 25,
+      "region": "desertNorth",
+      "name": "Северная пустыня",
+      "clan": null,
+      "capital": false,
+      "stars": 0,
+      "starPosition": [
+        1413,
+        697
+      ],
+      "x": 1413,
+      "y": 697,
+      "coastal": false
+    },
+    {
+      "id": 26,
+      "region": "desertSouth",
+      "name": "Южная пустыня",
+      "clan": null,
+      "capital": false,
+      "stars": 0,
+      "starPosition": [
+        1302,
+        869
+      ],
+      "x": 1302,
+      "y": 869,
+      "coastal": true
+    },
+    {
+      "id": 27,
+      "region": "crab",
+      "name": "Краб · лесная провинция",
+      "clan": "Краб",
+      "capital": false,
+      "stars": 3,
+      "starPosition": [
+        391,
+        619
+      ],
+      "x": 391,
+      "y": 619,
+      "coastal": true
+    },
+    {
+      "id": 28,
+      "region": "mainland",
+      "name": "Запад нейтрального побережья",
+      "clan": null,
+      "capital": false,
+      "stars": 3,
+      "starPosition": [
+        488,
+        709
+      ],
+      "x": 488,
+      "y": 709,
+      "coastal": true
+    },
+    {
+      "id": 29,
+      "region": "mainland",
+      "name": "Центр нейтрального побережья",
+      "clan": null,
+      "capital": false,
+      "stars": 2,
+      "starPosition": [
+        613,
+        734
+      ],
+      "x": 613,
+      "y": 734,
+      "coastal": true
+    },
+    {
+      "id": 30,
+      "region": "mainland",
+      "name": "Восток нейтрального побережья",
+      "clan": null,
+      "capital": false,
+      "stars": 3,
+      "starPosition": [
+        739,
+        766
+      ],
+      "x": 739,
+      "y": 766,
+      "coastal": true
+    }
+  ],
+  "regions": {
+    "unicorn": [
+      "Единорог",
+      "#a580a7"
+    ],
+    "dragon": [
+      "Дракон",
+      "#71977c"
+    ],
+    "phoenix": [
+      "Феникс",
+      "#d89262"
+    ],
+    "crab": [
+      "Краб",
+      "#aaa39c"
+    ],
+    "lion": [
+      "Лев",
+      "#d5ab59"
+    ],
+    "crane": [
+      "Журавль",
+      "#80a6bf"
+    ],
+    "scorpion": [
+      "Скорпион",
+      "#bd6858"
+    ],
+    "mainland": [
+      "Нейтральное побережье",
+      "#aa985e"
+    ],
+    "island": [
+      "Остров",
+      "#c5ad7f"
+    ],
+    "desertNorth": [
+      "Северная пустыня",
+      "#a55b54"
+    ],
+    "desertSouth": [
+      "Южная пустыня",
+      "#c88764"
+    ]
+  },
+  "cardSlots": {
+    "right": [
+      "unicorn",
+      "lion",
+      "dragon",
+      "phoenix",
+      "crane",
+      "scorpion",
+      "crab"
+    ],
+    "bottom": [
+      "desertNorth",
+      "desertSouth",
+      "mainland",
+      "island"
+    ]
+  },
+  "landBorders": [
+    [
+      1,
+      2,
+      208,
+      162
+    ],
+    [
+      1,
+      10,
+      141,
+      298
+    ],
+    [
+      2,
+      3,
+      392,
+      185
+    ],
+    [
+      2,
+      10,
+      277,
+      320
+    ],
+    [
+      3,
+      4,
+      526,
+      204
+    ],
+    [
+      3,
+      10,
+      398,
+      333
+    ],
+    [
+      3,
+      11,
+      455,
+      349
+    ],
+    [
+      3,
+      13,
+      523,
+      319
+    ],
+    [
+      4,
+      5,
+      679,
+      209
+    ],
+    [
+      4,
+      13,
+      613,
+      288
+    ],
+    [
+      5,
+      6,
+      873,
+      202
+    ],
+    [
+      5,
+      13,
+      680,
+      329
+    ],
+    [
+      5,
+      14,
+      777,
+      359
+    ],
+    [
+      5,
+      15,
+      861,
+      357
+    ],
+    [
+      6,
+      7,
+      1037,
+      230
+    ],
+    [
+      6,
+      15,
+      951,
+      334
+    ],
+    [
+      7,
+      8,
+      1141,
+      224
+    ],
+    [
+      7,
+      15,
+      1014,
+      365
+    ],
+    [
+      7,
+      20,
+      1058,
+      398
+    ],
+    [
+      8,
+      9,
+      1312,
+      222
+    ],
+    [
+      8,
+      20,
+      1192,
+      360
+    ],
+    [
+      8,
+      21,
+      1286,
+      348
+    ],
+    [
+      9,
+      21,
+      1420,
+      301
+    ],
+    [
+      10,
+      11,
+      284,
+      386
+    ],
+    [
+      11,
+      12,
+      455,
+      532
+    ],
+    [
+      11,
+      13,
+      490,
+      459
+    ],
+    [
+      11,
+      27,
+      373,
+      564
+    ],
+    [
+      12,
+      13,
+      559,
+      518
+    ],
+    [
+      12,
+      16,
+      611,
+      599
+    ],
+    [
+      12,
+      27,
+      455,
+      593
+    ],
+    [
+      12,
+      28,
+      492,
+      649
+    ],
+    [
+      12,
+      29,
+      559,
+      674
+    ],
+    [
+      13,
+      14,
+      656,
+      428
+    ],
+    [
+      13,
+      16,
+      613,
+      547
+    ],
+    [
+      14,
+      15,
+      855,
+      447
+    ],
+    [
+      14,
+      16,
+      695,
+      516
+    ],
+    [
+      14,
+      17,
+      782,
+      545
+    ],
+    [
+      15,
+      17,
+      862,
+      506
+    ],
+    [
+      15,
+      18,
+      970,
+      516
+    ],
+    [
+      15,
+      20,
+      1020,
+      454
+    ],
+    [
+      16,
+      17,
+      726,
+      601
+    ],
+    [
+      16,
+      29,
+      630,
+      679
+    ],
+    [
+      17,
+      18,
+      943,
+      650
+    ],
+    [
+      18,
+      19,
+      1082,
+      636
+    ],
+    [
+      18,
+      20,
+      1043,
+      563
+    ],
+    [
+      18,
+      26,
+      1057,
+      777
+    ],
+    [
+      19,
+      20,
+      1150,
+      572
+    ],
+    [
+      19,
+      21,
+      1299,
+      610
+    ],
+    [
+      19,
+      25,
+      1282,
+      667
+    ],
+    [
+      19,
+      26,
+      1204,
+      727
+    ],
+    [
+      20,
+      21,
+      1338,
+      480
+    ],
+    [
+      21,
+      25,
+      1409,
+      569
+    ],
+    [
+      22,
+      23,
+      153,
+      784
+    ],
+    [
+      22,
+      24,
+      316,
+      776
+    ],
+    [
+      23,
+      24,
+      248,
+      868
+    ],
+    [
+      25,
+      26,
+      1344,
+      785
+    ],
+    [
+      27,
+      28,
+      434,
+      684
+    ],
+    [
+      28,
+      29,
+      553,
+      727
+    ],
+    [
+      29,
+      30,
+      660,
+      761
+    ]
+  ],
+  "coastSlots": [
+    [
+      1,
+      39,
+      286
+    ],
+    [
+      10,
+      171,
+      427
+    ],
+    [
+      11,
+      273,
+      547
+    ],
+    [
+      17,
+      815,
+      728
+    ],
+    [
+      18,
+      996,
+      798
+    ],
+    [
+      22,
+      213,
+      680
+    ],
+    [
+      23,
+      62,
+      821
+    ],
+    [
+      24,
+      423,
+      810
+    ],
+    [
+      26,
+      1193,
+      886
+    ],
+    [
+      27,
+      322,
+      635
+    ],
+    [
+      28,
+      481,
+      777
+    ],
+    [
+      29,
+      588,
+      789
+    ],
+    [
+      30,
+      741,
+      824
+    ]
+  ]
+}

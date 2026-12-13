@@ -1,0 +1,12 @@
+services:
+  game:
+    networks:
+      default:
+      rokugan_proxy:
+        aliases:
+          - rokugan-crossdaun-game
+
+networks:
+  rokugan_proxy:
+    name: crossdaun-rokugan-proxy
+    external: true
