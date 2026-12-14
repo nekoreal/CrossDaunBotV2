@@ -1,9 +1,0 @@
-.env
-.deploy
-.venv
-instance
-__pycache__
-.git
-.github
-.codex
-deploy

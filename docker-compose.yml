@@ -72,16 +72,16 @@ services:
   nginx:
     image: nginx:alpine
     container_name: nginx_proxy
+    networks:
+      - default
+      - rokugan_proxy
     restart: always
     ports:
       - "80:80"
       - "443:443"
-    networks:
-      - default
-      - rokugan_proxy
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./games/rokugan/nginx:/etc/nginx/rokugan.d:ro
+      - ./nginx.d:/etc/nginx/conf.d:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - ./logs/nginx:/var/log/nginx
     depends_on:

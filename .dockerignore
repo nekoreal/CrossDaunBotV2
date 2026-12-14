@@ -18,5 +18,3 @@ __pycache__/
 *.swp
 *.swo
 .dockerignore
-
-games/rokugan/
