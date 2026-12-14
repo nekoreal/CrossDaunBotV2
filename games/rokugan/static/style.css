@@ -28,6 +28,15 @@ main:has(#game-hand:not([hidden])) #table {max-height:calc(100dvh - 9rem)}
 #turn-stage {color:#62523f;font-size:.74rem}
 #turn-player {font-size:.9rem}
 #turn-detail {font-size:.75rem}
+#turn-cue {position:fixed;z-index:5;pointer-events:none;top:max(10px,env(safe-area-inset-top));left:50%;
+  transform:translateX(-50%);padding:5px 14px;border:1px solid #b1c9a4;border-radius:20px;
+  background:#264c40;color:#fff4db;box-shadow:0 3px 14px #201c1566;font-weight:700;font-size:.86rem}
+.turn-sound-setting {display:flex;align-items:center;gap:6px}
+#round-replay-controls {position:fixed;z-index:7;top:max(10px,env(safe-area-inset-top));left:50%;
+  transform:translateX(-50%);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+  width:max-content;max-width:calc(100% - 24px);gap:6px 10px;padding:5px 8px;
+  border:1px solid #aa8d64;border-radius:7px;background:#fff3dc;color:#33251c;font-size:.85rem}
+#skip-round-replay {margin:0;padding:4px 8px}
 #players {list-style:none;padding:0}
 #players li {display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
 .player-info {flex:1;min-width:0}
@@ -141,6 +150,56 @@ dialog::backdrop {background:#132722aa}
 .replay-confirm button {margin:0}
 .replay-province {position:absolute;width:72px;height:72px;border:3px solid #fff4bf;border-radius:50%;
   box-shadow:0 0 14px #532f15,inset 0 0 12px #fff4bf88}
+.map-order-arrival,.map-order-impact,.map-reveal-back,.map-reveal-front,.map-province-effect {
+  transform-box:fill-box;transform-origin:center
+}
+.map-order-arrival {animation:order-land .35s ease-out both}
+.map-order-impact {fill:none;stroke-width:3;animation:order-ripple .58s ease-out both}
+.map-pending,.map-reveal-front {visibility:hidden}
+.is-revealed .map-reveal-back {animation:order-fold .14s ease-in both}
+.is-revealed .map-reveal-front {visibility:visible;animation:order-unfold .19s ease-out .14s both}
+.already-open .map-reveal-back {visibility:hidden;animation:none}
+.already-open .map-reveal-front {visibility:visible;animation:none}
+.map-province-effect {animation:province-gain 1.12s ease-out both}
+.map-province-ring {fill:none;stroke-width:4;filter:drop-shadow(0 0 4px #fff0ab)}
+.map-province-caption,.map-stat-gain text {font:700 16px/1 Arial,sans-serif;text-anchor:middle;fill:#fff0d3}
+.map-stat-gain text {fill:currentColor}
+.map-fire-flame {transform-box:fill-box;transform-origin:center bottom;
+  filter:drop-shadow(0 1px 5px #9f210d);animation:province-fire .73s ease-out both}
+.map-fire-spark {animation:province-embers .67s ease-out both}
+@keyframes province-fire {
+  0% {transform:scale(.3);opacity:0}
+  24% {transform:scale(1.05);opacity:1}
+  48% {transform:scale(.89,1.08);opacity:1}
+  68% {transform:scale(1,.9);opacity:.9}
+  100% {transform:scale(.66,.62);opacity:0}
+}
+@keyframes province-embers {
+  0% {opacity:0}
+  35% {opacity:1}
+  100% {transform:translateY(-21px);opacity:0}
+}
+@keyframes order-land {
+  0% {transform:translateY(-28px) scale(1.28);opacity:.2}
+  72% {transform:scale(.92)}
+  100% {transform:none;opacity:1}
+}
+@keyframes order-ripple {from {transform:scale(.75);opacity:1} to {transform:scale(1.9);opacity:0}}
+@keyframes order-fold {from {transform:scaleX(1);opacity:1} to {transform:scaleX(.06);opacity:0}}
+@keyframes order-unfold {from {transform:scaleX(.06);opacity:0} to {transform:scaleX(1);opacity:1}}
+@keyframes province-gain {
+  0% {transform:translateY(7px);opacity:0}
+  22%,75% {opacity:1}
+  100% {transform:translateY(-14px);opacity:0}
+}
+@keyframes feedback-fade {0%,72% {opacity:1} 100% {opacity:0}}
+@media (prefers-reduced-motion: reduce) {
+  .map-order-arrival {animation:none}
+  .map-order-impact,.map-province-effect {animation-name:feedback-fade}
+  .is-revealed .map-reveal-back {visibility:hidden;animation:none}
+  .is-revealed .map-reveal-front {animation:none}
+  .map-fire-flame,.map-fire-spark {animation-name:feedback-fade}
+}
 body[data-card-target] #activity-overlay,body[data-card-target] #table,body[data-card-target] #hand-cards,
 body[data-card-target="card_target"] #game-hand,body[data-card-target="card_order"] #game-hand,
 body[data-card-target="card_placement"] #game-hand,body[data-card-target="list"] #game-hand {visibility:hidden}

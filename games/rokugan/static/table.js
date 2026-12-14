@@ -3,6 +3,7 @@ import {tokenFace} from './token-art.mjs';
 import {attachMapCamera} from './map-camera.mjs';
 import {provinces, regions} from './map-data.mjs';
 import {element as svg, emblems, playerInitial} from './board-symbols.mjs';
+import {setupGameSound,showOwnTurn,playBurnSound} from './turn-feedback.mjs';
 
 const el = id => document.getElementById(id);
 const room = new URLSearchParams(window.location.search).get("room");
@@ -22,7 +23,8 @@ let cardTargeting;
 let regionalTargeting;
 let playerListKey;
 let inspectedProvince;
-let detachCamera;
+let mapCamera;
+let roundReplay;
 let activitySeen;
 let liftedOrder;
 let playingCardAnimations = false;
@@ -30,6 +32,7 @@ const cardAnimations = [];
 const camera = {x:0.5,y:0.5};
 const clanColors = new Map(Object.values(regions));
 const clanEmblems = new Map(Object.entries(emblems).map(([id,path])=>[regions[id][0],path]));
+setupGameSound(el("turn-sound"));
 
 function fillSelect(input, id, options) {
   input.replaceChildren();
@@ -52,9 +55,9 @@ function select(id, label, options, update) {
   return input;
 }
 
-function renderBoard(s) {
-  detachCamera?.();
-  detachCamera = undefined;
+function renderBoard(s, beforeBoard) {
+  mapCamera?.detach();
+  mapCamera = undefined;
   const panel = el("board");
   panel.replaceChildren();
   mapView = null;
@@ -68,17 +71,18 @@ function renderBoard(s) {
     mapView = createTableMap(s,id=>{
       inspectedProvince = id;
       mapView.update(id,null);
-    },inspectedProvince);
+    },inspectedProvince,beforeBoard);
     const frame = document.createElement("div");
     frame.className = "map-frame";
     frame.append(mapView.root);
     panel.append(frame);
-    detachCamera = attachMapCamera(frame,mapView.root,camera);
+    mapCamera = attachMapCamera(frame,mapView.root,camera);
     syncOrderPreview = () => mapView?.update(inspectedProvince,null);
   } else {
     renderLegacyBoard(s,panel);
   }
   if (s.phase === "finished") {
+    if (beforeBoard && Object.keys(beforeBoard).length) return;
     const results = el("actions");
     if (s.winners?.length) {
       const winner = document.createElement("h3");
@@ -133,7 +137,8 @@ function updateRecentActivity(s) {
     const message = activityText(s,event);
     if (message) appendActivityToast(message);
   }
-  for (const [offset,event] of events.slice(from).entries()) {
+  const fresh = events.slice(from);
+  for (const [offset,event] of fresh.entries()) {
     if (event.kind!=="card" || !event.description || event.effect==="dark_finish") continue;
     const index = from+offset;
     const target = event.order_target;
@@ -142,6 +147,145 @@ function updateRecentActivity(s) {
       secret:event.by===s.me ? s.campaign?.scout_replays?.[index] : undefined});
   }
   activitySeen = events.length;
+  return fresh;
+}
+
+function provinceChanges(previous,s,settled) {
+  const fortified = new Set(settled?.results.filter(result=>result.fortified).map(result=>result.province));
+  const changes = [];
+  for (const [id,province] of Object.entries(s.board || {})) {
+    const before = previous?.board?.[id];
+    if (!before) continue;
+    let control = "";
+    if (province.special!==before.special && ["Пепел","Мир"].includes(province.special)) {
+      control = province.special==="Пепел" ? "Выжжено" : "Перемирие";
+    } else if (province.owner!==before.owner) {
+      control = province.owner ? (previous.stage==="setup" ? "Занято" : "Захват") : "Свободна";
+    }
+    const defense = Math.max(province.defense-before.defense, fortified.has(id) ? 1 : 0);
+    const honor = Math.max(province.honor-before.honor, fortified.has(id) && !province.desert ? 1 : 0);
+    if (control || defense || honor) changes.push({id,owner:province.owner,control,defense,honor});
+  }
+  return changes;
+}
+
+function shouldAnnounceTurn(previous,s) {
+  return previous && s.phase==="playing" && s.turn===s.me && s.players[s.me]?.active &&
+    (previous.turn!==s.turn || previous.round!==s.round || previous.stage!==s.stage ||
+     previous.remaining?.[s.me]!==s.remaining?.[s.me]);
+}
+
+function announceTurn() {
+  showOwnTurn(el("turn-cue"),el("turn-indicator"),el("turn-sound"));
+}
+
+function focusAction(view,point,manual,duration) {
+  if (point && view===mapView && (camera.manual ?? 0)===manual) {
+    return mapCamera?.focus(point,duration);
+  }
+}
+
+async function showProvinceChanges(view,changes,manual,{alive=()=>view===mapView,pause=animationDelay}={}) {
+  for (const change of changes) {
+    if (!alive()) break;
+    await focusAction(view,view.provincePoint(change.id),manual,300);
+    if (!alive()) break;
+    if (change.control==="Выжжено") {
+      view.playProvinceFire(change.id);
+      playBurnSound(el("turn-sound"));
+      await pause(730);
+      if (!alive()) break;
+    }
+    view.showProvince(change.id);
+    view.playProvinceFeedback([change]);
+    await pause(900);
+  }
+}
+
+function startRoundReplay(previous,s,settled,events) {
+  const view = mapView;
+  const controls = el("round-replay-controls");
+  const label = el("round-replay-label");
+  const sequence = view.prepareRoundReplay(settled.orders,events,settled.round);
+  const changes = provinceChanges(previous,s,settled);
+  const manual = camera.manual ?? 0;
+  const replay = {before:previous,skip:false};
+  roundReplay = replay;
+  let release;
+  const stopped = new Promise(resolve=>{ release=resolve; });
+  const pause = ms=>Promise.race([animationDelay(ms),stopped]);
+  const alive = ()=>!replay.skip && view===mapView;
+  controls.hidden = false;
+  el("game-hand").inert = el("actions").inert = true;
+  el("skip-round-replay").onclick = ()=>{
+    replay.skip = true;
+    mapCamera?.stopFlight();
+    release();
+  };
+  cancelTokenDrag?.();
+  replay.done = (async ()=>{
+    try {
+      for (const [index,piece] of sequence.pieces.entries()) {
+        if (!alive()) break;
+        label.textContent = `Раскрытие · ${index+1}/${sequence.pieces.length}`;
+        await focusAction(view,piece.point,manual,sequence.pieces.length>12 ? 300 : 410);
+        if (!alive()) break;
+        if (piece.justPlaced) {
+          piece.arrive();
+          await pause(200);
+        }
+        if (!alive()) break;
+        piece.reveal();
+        await pause(sequence.pieces.length>12 ? 395 : 525);
+      }
+      sequence.clear();
+      if (alive() && changes.length) {
+        label.textContent = "Итоги сражений";
+        await showProvinceChanges(view,changes,manual,{alive,pause});
+      }
+    } finally {
+      controls.hidden = true;
+      el("game-hand").inert = el("actions").inert = false;
+      roundReplay = null;
+      el("actions").replaceChildren();
+      renderBoard(current);
+      updateLiftedOrder();
+      renderHand(current);
+      if (current.phase==="finished") button("Новая комната","create");
+      if (shouldAnnounceTurn(replay.before,current)) announceTurn();
+    }
+  })();
+  replay.done.catch(error=>{ el("error").textContent=error.message; });
+}
+
+async function playTableFeedback(previous,s,events,settled) {
+  if (!previous) return;
+  const view = mapView;
+  if (settled?.orders.length && view) {
+    startRoundReplay(previous,s,settled,events);
+    return;
+  }
+  if (shouldAnnounceTurn(previous,s)) announceTurn();
+  if (!view) return;
+  const manual = camera.manual ?? 0;
+  const arrivals = events.map(view.prepareOrderFeedback).filter(Boolean);
+  const changes = provinceChanges(previous,s,settled);
+  const lastCard = events.findLast(event=>event.kind==="card" && event.description && event.effect!=="dark_finish");
+  let deferChanges = false;
+  if (changes.length && lastCard && !settled && !events.some(event=>["claim","order","bless"].includes(event.kind))) {
+    const replay = cardAnimations.findLast(item=>item.event===lastCard);
+    if (replay) {
+      replay.provinceChanges = changes;
+      deferChanges = true;
+    }
+  }
+  for (const arrival of arrivals) {
+    await focusAction(view,arrival.point,manual);
+    if (view!==mapView || roundReplay) return;
+    arrival.play();
+    await animationDelay(400);
+  }
+  if (!deferChanges) await showProvinceChanges(view,changes,manual);
 }
 
 function appendActivityToast(message) {
@@ -412,6 +556,9 @@ async function animateOrder({event,index,targetPlayer,secret,origin}, overlay) {
   const target = {round:event.round,order:event.order_target};
   const inspecting = event.effect==="scout";
   const revealed = inspecting ? secret : event.removed;
+  if (event.round===current?.round) {
+    await focusAction(mapView,mapView?.targetPoint(target.order),camera.manual ?? 0);
+  }
   if (inspecting) liftedOrder = target;
   const start = updateLiftedOrder(target) || origin;
   const piece = document.createElement("div");
@@ -489,9 +636,14 @@ async function playCardAnimations() {
       await animationMotion(card,[{transform:fromScreenPoint(point,.22),opacity:0},{transform:"none",opacity:1}],450);
       await animationDelay(10000);
       await animationMotion(card,[{opacity:1},{opacity:0}],180);
+      if (roundReplay) await roundReplay.done;
       if (event.order_target) {
         await animateOrder(replay,overlay);
+      } else if (replay.provinceChanges?.length) {
+        overlay.replaceChildren();
+        if (mapView) await showProvinceChanges(mapView,replay.provinceChanges,camera.manual ?? 0);
       } else if (event.to && event.round===current?.round) {
+        await focusAction(mapView,mapView?.provincePoint(event.to),camera.manual ?? 0);
         const point = mapView?.orderOrigin({index:-1,to:event.to,from:""});
         if (point) {
           const highlight = document.createElement("span");
@@ -750,6 +902,7 @@ function enableTokenDrag(control,token,view) {
   };
   control.onpointerdown = event=>{
     if (cardTargeting || regionalTargeting || !event.isPrimary || event.button!==0) return;
+    if (mapCamera?.stopFlight()) camera.manual = (camera.manual ?? 0)+1;
     cancelTokenDrag?.();
     start = {x:event.clientX,y:event.clientY};
     control.setPointerCapture(event.pointerId);
@@ -1074,6 +1227,7 @@ async function refresh(action = "view", extra, body = tableRequest(action,extra)
   const playedCard = body.card && current?.campaign?.cards?.find(card=>card.id===body.card);
   try {
     const s = await request("/table",body);
+    const previous = current;
     if (disconnected) el("error").textContent = "";
     disconnected = false;
     current = s;
@@ -1084,7 +1238,7 @@ async function refresh(action = "view", extra, body = tableRequest(action,extra)
     if (el("status").textContent!==status) el("status").textContent = status;
     renderTurnIndicator(s);
     renderPlayers(s);
-    updateRecentActivity(s);
+    const events = updateRecentActivity(s);
     const {now,players,...game} = s;
     const nextKey = JSON.stringify([game,Object.entries(players).map(([id,{seen,...player}])=>[id,player])]);
     if (nextKey===renderKey && action==="view") return;
@@ -1096,8 +1250,14 @@ async function refresh(action = "view", extra, body = tableRequest(action,extra)
       select("clan","Свободный клан",s.clans.filter(c => !active.some(p => p.clan === c)).map(c => [c,c]));
       button("Занять место", "join");
     }
-    renderBoard(s);
-    updateLiftedOrder();
+    if (!roundReplay) {
+      const settled = s.history?.length>(previous?.history?.length ?? 0) && previous ? s.history.at(-1) : null;
+      const before = settled?.orders.length ? previous.board :
+        Object.fromEntries(provinceChanges(previous,s,settled).map(({id})=>[id,previous.board[id]]));
+      renderBoard(s,before);
+      updateLiftedOrder();
+      playTableFeedback(previous,s,events,settled).catch(error=>{ el("error").textContent=error.message; });
+    }
     renderHand(s);
     if (cardTargeting) showCardTargeting(s);
     if (regionalTargeting) {
@@ -1121,7 +1281,7 @@ async function refresh(action = "view", extra, body = tableRequest(action,extra)
     leave.replaceChildren();
     if (seated) button("Покинуть стол","leave",undefined,leave);
     else if (action==="leave" && el("table-settings").open) el("table-settings").close();
-    if (s.phase === "finished") button("Новая комната", "create");
+    if (s.phase === "finished" && !roundReplay) button("Новая комната", "create");
     el("error").textContent = "";
   } catch (e) {
     disconnected = !e.status || e.status >= 500;

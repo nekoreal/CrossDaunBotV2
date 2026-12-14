@@ -15,7 +15,7 @@ function borderPoint(from,to) {
   return from==="sea" ? shorePoints.get(to) : landPoints.get(from+":"+to);
 }
 
-export function createTableMap(state, pick, selected) {
+export function createTableMap(state, pick, selected, beforeBoard) {
   const root = document.createElementNS(ns,'svg');
   root.setAttribute('viewBox','0 0 1536 1024');
   root.setAttribute('class','game-map');
@@ -29,23 +29,31 @@ export function createTableMap(state, pick, selected) {
   const tokens = add(root,'g',{'aria-hidden':'true','pointer-events':'none'});
   const hits = add(root,'g',{});
   const targets = new Map();
-  for (const [id,p] of Object.entries(state.board)) {
+  const badges = new Map();
+  function showProvince(id,p=state.board[id]) {
     const point = points.get(id);
     const owner = state.players[p.owner];
     const region = clanRegions.get(owner?.clan) || point.region;
     const color = regions[region][1];
+    badges.get(id)?.remove();
     drawProvinceBadge(labels,point,p,owner,region,color);
+    badges.set(id,labels.lastElementChild);
     const control = owner ? `${owner.name}, клан ${owner.clan}` : 'свободна';
     const status = p.special ? `, ${p.special}` : '';
     const summary = `${p.name}, ${control}${status}, честь ${p.honor}, защита ${p.defense}`;
-    const hit = add(hits,'rect',{...provinceBadgeBounds(point),class:'map-hit',role:'button',tabindex:0,
-      'aria-label':summary});
+    const hit = targets.get(id);
+    hit.setAttribute('aria-label',summary);
+    hit.firstElementChild.textContent=summary;
+  }
+  for (const id of Object.keys(state.board)) {
+    const hit = add(hits,'rect',{...provinceBadgeBounds(points.get(id)),class:'map-hit',role:'button',tabindex:0});
     hit.onclick=()=>pick(id);
     hit.onkeydown=event=>{
       if (event.key==='Enter'||event.key===' ') {event.preventDefault();pick(id);}
     };
-    add(hit,'title',{}).textContent=summary;
+    add(hit,'title',{});
     targets.set(id,hit);
+    showProvince(id,beforeBoard?.[id]);
   }
   const centerCounts = new Map();
   const orderGroups = state.orders.map(()=>{
@@ -53,6 +61,7 @@ export function createTableMap(state, pick, selected) {
   });
   const orderPoints = state.orders.map((order,index)=>drawOrder(orderGroups[index],order,state.players[order.by]?.clan,centerCounts));
   const preview = add(root,'g',{'aria-hidden':'true','pointer-events':'none'});
+  const feedback = add(root,'g',{'aria-hidden':'true','pointer-events':'none',class:'map-feedback'});
   const dropTargets = add(root,'g',{'aria-hidden':'true'});
   const cardTargets = add(root,'g',{'aria-label':'Доступные цели карты','role':'group'});
   let spots = [];
@@ -177,20 +186,116 @@ export function createTableMap(state, pick, selected) {
     update(spot?.to,spot && {...spot,unit:token.unit,power:token.power});
     return spot;
   }
-  function orderOrigin(target, lift=false) {
+  function orderPoint(target) {
     const order = state.orders[target.index];
-    const matches = order && order.by===target.by && order.to===target.to && order.from===target.from;
+    return order && order.by===target.by && order.to===target.to && order.from===target.from ?
+      orderPoints[target.index] : undefined;
+  }
+  function provincePoint(id) {
+    const province = points.get(id);
+    return province && (province.badgePosition || [province.x,province.y]);
+  }
+  function targetPoint(target) {
+    return orderPoint(target) || borderPoint(target.from,target.to) || provincePoint(target.to);
+  }
+  function orderOrigin(target, lift=false) {
+    const matches = orderPoint(target);
     for (const [index,group] of orderGroups.entries()) {
       group.style.visibility = lift && matches && index===target.index ? 'hidden' : '';
     }
-    const province = points.get(target.to);
-    const point = matches ? orderPoints[target.index] :
-      (borderPoint(target.from,target.to) || (province && [province.x,province.y]));
+    const point = targetPoint(target);
     const matrix = root.getScreenCTM();
     return point && matrix ? new DOMPoint(...point).matrixTransform(matrix) : undefined;
   }
+  function prepareOrderFeedback(event) {
+    if (event.round!==state.round || !["order","bless"].includes(event.kind)) return;
+    const {order_index:index} = event;
+    const point = orderPoint({index,by:event.by,to:event.to,from:event.origin});
+    if (!point) return;
+    const [x,y] = point;
+    const color = clanColors.get(state.players[event.by]?.clan);
+    const blessed = event.kind==="bless";
+    const group = orderGroups[index];
+    const affected = blessed ? group.querySelector('.order-bonus') : group;
+    affected?.classList.add('map-pending');
+    return {point, play() {
+      affected?.classList.remove('map-pending');
+      if (!blessed) group.classList.add("map-order-arrival");
+      const ring = add(feedback,'circle',{cx:x+(blessed ? 20 : 0),cy:y-(blessed ? 20 : 0),
+        r:blessed ? 14 : 22,stroke:blessed ? '#f5ce70' : color,class:'map-order-impact'});
+      ring.addEventListener("animationend",()=>ring.remove(),{once:true});
+    }};
+  }
+  function prepareRoundReplay(orders, events, round) {
+    tokens.classList.add('map-pending');
+    const replay = add(feedback,'g',{class:'map-reveal'});
+    const slots = new Map(), backSlots = new Map();
+    const pieces = orders.map((order,index)=>{
+      const clan = state.players[order.by]?.clan;
+      const piece = add(replay,'g',{class:'map-reveal-piece'});
+      if (order.faceup) piece.classList.add('already-open');
+      const back = add(piece,'g',{class:'map-reveal-back'});
+      const front = add(piece,'g',{class:'map-reveal-front'});
+      const point = drawOrder(back,{...order,unit:undefined,power:undefined},clan,backSlots);
+      drawOrder(front,order,clan,slots);
+      const justPlaced = events.some(event=>event.kind==='order' && event.round===round &&
+        event.order_index===index && event.by===order.by && event.to===order.to && event.origin===order.from);
+      if (justPlaced) piece.classList.add('map-pending');
+      return {point, justPlaced, reveal() {
+        piece.classList.add('is-revealed');
+      }, arrive() {
+        piece.classList.remove('map-pending');
+        piece.classList.add('map-order-arrival');
+      }};
+    });
+    return {pieces,clear:()=>{ replay.remove();tokens.classList.remove('map-pending'); }};
+  }
+  function playProvinceFeedback(changes) {
+    for (const change of changes) {
+      const point = points.get(change.id);
+      if (!point) continue;
+      const [x,y] = point.badgePosition || [point.x,point.y];
+      const group = add(feedback,'g',{transform:`translate(${x} ${y})`});
+      const effect = add(group,'g',{class:'map-province-effect','data-change':change.control || 'bonus'});
+      const color = clanColors.get(state.players[change.owner]?.clan) || '#f0ce84';
+      if (change.control) {
+        add(effect,'rect',{x:-43,y:-51,width:86,height:96,rx:14,stroke:color,class:'map-province-ring'});
+        const width = Math.max(70,change.control.length*10+12);
+        add(effect,'rect',{x:-width/2,y:-73,width,height:24,rx:6,fill:'#32271e',stroke:color});
+        add(effect,'text',{x:0,y:-55,class:'map-province-caption'}).textContent=change.control;
+      }
+      const markers = [
+        {name:'Честь',amount:change.honor,x:-42,y:-35,symbol:'★',color:'#f9d776'},
+        {name:'Защита',amount:change.defense,x:35,y:33,symbol:'🛡',color:'#c7e5ef'},
+      ];
+      for (const marker of markers) {
+        if (marker.amount<=0) continue;
+        const badge = add(effect,'g',{transform:`translate(${marker.x} ${marker.y})`,class:'map-stat-gain'});
+        add(badge,'title').textContent=`${marker.name} +${marker.amount}`;
+        add(badge,'rect',{x:-26,y:-13,width:52,height:26,rx:7,fill:'#312b25',stroke:marker.color});
+        badge.style.color = marker.color;
+        add(badge,'text',{x:0,y:6}).textContent=`${marker.symbol} +${marker.amount}`;
+      }
+      effect.addEventListener("animationend",event=>{ if (event.target===effect) group.remove(); });
+    }
+  }
+  function playProvinceFire(id) {
+    const point = provincePoint(id);
+    if (!point) return;
+    const [x,y] = point;
+    const group = add(feedback,'g',{class:'map-fire',transform:`translate(${x} ${y+15})`});
+    const flame = add(group,'g',{class:'map-fire-flame'});
+    add(flame,'path',{d:'M-17 4C-27-6-20-20-13-24C-14-13-7-13-7-20C-7-29 1-32 0-44C7-36 13-27 11-18C17-22 20-26 20-32C27-19 27-3 15 5C7 11-8 11-17 4Z',fill:'#ef5826',stroke:'#9d3021','stroke-width':2});
+    add(flame,'path',{d:'M-9 5C-17-2-10-12-5-17C-6-10 1-11 0-23C6-18 9-12 9-7C14-11 15-15 17-17C21-3 12 9 2 9Z',fill:'#ffc653'});
+    add(flame,'path',{d:'M-2 7C-6 4-5-2 0-6C1-3 5-2 6-7C10 1 7 7 2 9Z',fill:'#fff0af'});
+    for (const [cx,cy,r] of [[-13,-35,2],[13,-41,2.1],[21,-25,1.7]]) {
+      add(group,'circle',{cx,cy,r,fill:'#ffb34e',class:'map-fire-spark'});
+    }
+    flame.addEventListener("animationend",()=>group.remove(),{once:true});
+  }
   update(selected,null);
-  return {root,update,showDropTargets,dropAt,showCardTargets,orderOrigin};
+  return {root,update,showDropTargets,dropAt,showCardTargets,orderOrigin,provincePoint,targetPoint,
+    prepareOrderFeedback,prepareRoundReplay,playProvinceFeedback,playProvinceFire,showProvince};
 }
 
 function drawOrder(parent, order, clan, centerCounts) {
@@ -226,8 +331,9 @@ function drawOrder(parent, order, clan, centerCounts) {
     add(parent,'text',{x:x+14,y:y+19,class:'order-strength-text'}).textContent=order.power;
   }
   if (order.bonus) {
-    add(parent,'circle',{cx:x+20,cy:y-20,r:11,fill:'#f5d180',class:'order-marker'});
-    drawTokenArt(parent,x+20,y-20,18,'Благословение');
+    const badge = add(parent,'g',{class:'order-bonus'});
+    add(badge,'circle',{cx:x+20,cy:y-20,r:11,fill:'#f5d180',class:'order-marker'});
+    drawTokenArt(badge,x+20,y-20,18,'Благословение');
   }
   return [x,y];
 }

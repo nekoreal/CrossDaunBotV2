@@ -233,6 +233,11 @@ class GameRegressions(unittest.TestCase):
         opponent = game.view(state, "second")["orders"][0]
         self.assertNotIn("power", opponent)
         self.assertNotIn("unit", opponent)
+        event = game.view(state, "second")["activity"][-1]
+        self.assertEqual(event["order_index"], 0)
+        self.assertEqual(event["origin"], state["orders"][0]["from"])
+        self.assertNotIn("unit", event)
+        self.assertNotIn("power", event)
 
     def test_fleet_in_province_center_bluffs_and_is_only_revealed_at_resolution(self):
         state = new_game()
@@ -256,7 +261,7 @@ class GameRegressions(unittest.TestCase):
         self.assertTrue(game.view(state, "first")["orders"][0]["feint"])
         self.assertEqual(game.view(state, "second")["orders"], [{"by": "first", "to": target, "from": ""}])
         self.assertEqual(game.view(state, "second")["activity"], [
-            {"kind":"order", "round":1, "by":"first", "to":target},
+            {"kind":"order", "round":1, "by":"first", "to":target, "order_index":0, "origin":""},
         ])
         game.resolve(state)
         self.assertEqual(state["board"][target]["owner"], "second")

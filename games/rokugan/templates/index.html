@@ -49,6 +49,11 @@
   <button id="cancel-card-target" type="button" aria-keyshortcuts="Escape" aria-describedby="card-target-prompt" title="Отменить выбор (Esc)">Отменить выбор</button>
 </div>
 <div id="card-animation" hidden aria-live="polite"></div>
+<div id="turn-cue" aria-hidden="true" hidden>Ваш ход</div>
+<div id="round-replay-controls" hidden>
+  <span id="round-replay-label" role="status"></span>
+  <button type="button" id="skip-round-replay">Пропустить показ</button>
+</div>
 <div id="game-hand" hidden aria-label="Ваша рука">
   <div class="hand-group" role="group" aria-labelledby="hand-cards-title">
     <h2 id="hand-cards-title">Мои карты</h2>
@@ -111,6 +116,7 @@
     <h2 id="settings-title">Настройки стола</h2>
     <form method="dialog"><button type="submit">Закрыть</button></form>
   </div>
+  <label class="turn-sound-setting"><input id="turn-sound" type="checkbox" checked> Игровые звуки</label>
   <section id="room-info" hidden>
     <label for="invite-link">Ссылка на комнату</label>
     <input id="invite-link" readonly>

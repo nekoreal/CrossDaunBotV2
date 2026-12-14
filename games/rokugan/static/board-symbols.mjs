@@ -46,44 +46,46 @@ export function drawProvinceBadge(parent, point, province, owner, region, color)
     'font-family':'Arial, sans-serif','font-weight':700,'text-anchor':'middle',fill:'#33261e',
   });
   const rim = {stroke:color,'stroke-width':3,fill:'#fff1d2'};
-  const avatar = element(badge,'g',{transform:'translate(-22 1)',class:'province-avatar'});
-  const seal = element(badge,'g',{transform:'translate(22 1)',class:'province-seal'});
-  for (const circle of [avatar,seal]) {
-    element(circle,'circle',{r:20,fill:'#372a23'});
-    element(circle,'circle',{r:17.5,...rim});
-  }
-  if (owner || province.special==='Пепел') {
-    element(avatar,'text',{y:6,'font-size':19}).textContent=
-      province.special==='Пепел' ? '×' : playerInitial(owner.name);
-  } else {
-    element(avatar,'circle',{cy:-4,r:4.5,fill:'#8b7764'});
-    element(avatar,'path',{d:'M-9 10V8a9 7 0 0 1 18 0v2Z',fill:'#8b7764'});
-  }
-  if (emblems[region]) {
-    element(seal,'path',{d:emblems[region],transform:'scale(.48)',fill:color,
-      stroke:'#473426','stroke-width':1.8,'fill-rule':'evenodd'});
-  } else {
-    element(seal,'path',{d:'M-5 0H5',stroke:'#8b7764','stroke-width':2.5,'stroke-linecap':'round'});
+  const burned = province.special==='Пепел';
+  const hasSeal = burned || Boolean(owner && emblems[region]);
+  if (hasSeal) {
+    const seal = element(badge,'g',{transform:'translate(0 6)',
+      class:burned ? 'province-burned' : 'province-seal'});
+    element(seal,'circle',{r:18,fill:burned ? '#ffe4d2' : '#372a23'});
+    if (burned) {
+      element(seal,'circle',{r:17,fill:'none',stroke:'#872720','stroke-width':2});
+      element(seal,'path',{d:'M-8-8 8 8M8-8-8 8',fill:'none',
+        stroke:'#bb3026','stroke-width':5,'stroke-linecap':'round'});
+    } else {
+      element(seal,'circle',{r:15.5,...rim});
+      element(seal,'path',{d:emblems[region],transform:'scale(.43)',fill:color,
+        stroke:'#473426','stroke-width':1.8,'fill-rule':'evenodd'});
+    }
   }
 
-  const defense = element(badge,'g',{transform:'translate(0 32)',class:'province-defense'});
+  const defense = element(badge,'g',{transform:`translate(0 ${hasSeal ? 38 : 17})`,class:'province-defense'});
   element(defense,'rect',{x:-26,y:-13,width:52,height:26,rx:8,fill:'#372a23'});
   element(defense,'rect',{x:-24,y:-11,width:48,height:22,rx:6,...rim});
   element(defense,'path',{d:'M-17-6-10-8-3-6V0Q-4 5-10 8-16 5-17 0Z',
     fill:'#ead29d',stroke:'#473426','stroke-width':1.5});
   element(defense,'text',{x:8,y:6,'font-size':17}).textContent=province.defense;
-  drawHonor(badge,[0,-29],province.honor);
+  drawHonor(badge,[0,hasSeal ? -31 : -20],province.honor);
 
-  if (province.capital) {
+  if (province.capital && hasSeal && !burned) {
     element(badge,'path',{d:'M-10-4-5-1 0-7 5-1 10-4 8 6H-8Z',
       transform:'translate(28 -19)',class:'province-capital',fill:'#f8d477',stroke:'#472f1c',
       'stroke-width':2,'stroke-linejoin':'round'});
   }
   const marker = {
-    'Мир':'☮', 'Гавань':'⚓', 'Святилище':'◇', 'Поле битвы':'⚔',
+    'Гавань':'⚓', 'Святилище':'◇', 'Поле битвы':'⚔',
   }[province.special];
-  if (marker) {
-    element(avatar,'circle',{cx:-12,cy:13,r:8,fill:'#fcf1d6',stroke:'#473426','stroke-width':1.5});
-    element(avatar,'text',{x:-12,y:17,'font-size':12}).textContent=marker;
+  if (province.special==='Мир') {
+    const peace = element(badge,'g',{class:'province-peace',transform:'translate(39 6)'});
+    element(peace,'rect',{x:-19,y:-10,width:38,height:20,rx:6,fill:'#246143',
+      stroke:'#e3f2c7','stroke-width':2});
+    element(peace,'text',{y:5,fill:'#fff6db','font-size':14}).textContent='Мир';
+  } else if (marker && owner) {
+    element(badge,'circle',{cx:28,cy:7,r:9,fill:'#fcf1d6',stroke:'#473426','stroke-width':1.5});
+    element(badge,'text',{x:28,y:11,'font-size':12}).textContent=marker;
   }
 }

@@ -454,7 +454,8 @@ def move(s, uid, data):
             require(target, "В провинции нужен ваш боевой приказ без благословения.")
             target["bonus"] = power
             target["power"] += power
-            record_activity(s, "bless", by=uid, to=k)
+            record_activity(s, "bless", by=uid, to=k, order_index=next(i for i,o in eligible if o is target),
+                            origin=target["from"])
         else:
             placement = data.get("placement")
             if placement is None:
@@ -475,7 +476,7 @@ def move(s, uid, data):
                         "Жетон здесь не сработает. Подтвердите размещение для блефа.")
                 order["feint"] = True
             s["orders"].append(order)
-            record_activity(s, "order", by=uid, to=k)
+            record_activity(s, "order", by=uid, to=k, order_index=len(s["orders"])-1, origin=order["from"])
         if hand is not None:
             hand.remove(token)
     s["remaining"][uid] -= 1

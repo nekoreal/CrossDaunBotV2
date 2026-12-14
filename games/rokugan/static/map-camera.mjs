@@ -3,6 +3,16 @@ export function attachMapCamera(frame, map, camera) {
   let drag;
   let ignoreClick = false;
   let viewport;
+  let flight;
+
+  function stopFlight() {
+    if (!flight) return;
+    cancelAnimationFrame(flight.frame);
+    const resolve = flight.resolve;
+    flight = null;
+    resolve();
+    return true;
+  }
 
   function draw() {
     const width = frame.clientWidth;
@@ -28,6 +38,8 @@ export function attachMapCamera(frame, map, camera) {
   function wheel(event) {
     if (!viewport || !frame.contains(event.target) || !event.deltaY) return;
     event.preventDefault();
+    stopFlight();
+    camera.manual = (camera.manual ?? 0)+1;
     const delta = event.deltaY*(event.deltaMode===1 ? 16 : event.deltaMode===2 ? frame.clientHeight : 1);
     const step = Math.max(-180,Math.min(180,delta));
     const next = Math.max(1,Math.min(Math.max(4,viewport.cover*2),camera.scale*Math.exp(-step*.002)));
@@ -60,6 +72,8 @@ export function attachMapCamera(frame, map, camera) {
     const x = event.clientX-drag.x, y = event.clientY-drag.y;
     if (!drag.moved && Math.hypot(x,y)<5) return;
     if (!drag.moved) {
+      stopFlight();
+      camera.manual = (camera.manual ?? 0)+1;
       frame.setPointerCapture(event.pointerId);
       drag.moved = true;
       frame.classList.add("panning");
@@ -82,8 +96,35 @@ export function attachMapCamera(frame, map, camera) {
     event.stopPropagation();
   },true);
 
-  return ()=>{
+  function focus([x,y], duration=370) {
+    stopFlight();
+    if (!viewport) return Promise.resolve();
+    const start = {...camera};
+    const target = {x:x/mapWidth,y:y/mapHeight,scale:Math.max(camera.scale,viewport.cover*1.24)};
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) duration = 0;
+    if (!duration) {
+      Object.assign(camera,target);
+      draw();
+      return Promise.resolve();
+    }
+    return new Promise(resolve=>{
+      const began = performance.now();
+      function tick(now) {
+        const progress = Math.min(1,(now-began)/duration);
+        const eased = progress*progress*(3-2*progress);
+        for (const key of ["x","y","scale"]) camera[key] = start[key]+(target[key]-start[key])*eased;
+        draw();
+        if (progress<1) flight.frame = requestAnimationFrame(tick);
+        else stopFlight();
+      }
+      flight = {resolve,frame:requestAnimationFrame(tick)};
+    });
+  }
+
+  function detach() {
+    stopFlight();
     resize.disconnect();
     document.removeEventListener("wheel",wheel,true);
-  };
+  }
+  return {focus,stopFlight,detach};
 }
