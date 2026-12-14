@@ -18,7 +18,6 @@ aside p { white-space:pre-line }
 .marker { cursor:pointer; outline:none }
 .marker-hit { fill:transparent; stroke:transparent; stroke-width:4 }
 .marker:hover .marker-hit,.marker:focus-visible .marker-hit,.marker[aria-pressed=true] .marker-hit { stroke:#fff0bd; stroke-dasharray:6 4 }
-.honor-star { fill:#f6d078; stroke:#462e1d; stroke-width:2.5; stroke-linejoin:round; paint-order:stroke }
 .slots { list-style:none; margin:0; padding:0; display:grid; gap:5px }
 .slots.right { grid-template-rows:repeat(7,minmax(0,1fr)) }
 .slots.bottom { grid-template-columns:repeat(4,minmax(0,1fr)) }
@@ -42,14 +41,10 @@ button { font:inherit; padding:5px 9px; border:1px solid #928e7d; border-radius:
 <body>
 <main>
 <h1>Пределы приливов</h1>
-<p>Выберите герб, звёзды или стрелку на карте. Все территории также доступны в списке.</p>
+<p>Выберите провинцию на карте или в списке. Корона рядом с гербом обозначает столицу.</p>
 <article>
 <div class="board">
 <svg viewBox="0 0 1536 1024" aria-label="Карта кланов, острова и пустынных земель" role="group">
-<image href="./map-terrain.png" width="1536" height="1024" pointer-events="none"/>
-<defs>
-<path id="honor-star" d="M0-11 3.4-3.5 11-3 5.4 2.1 6.9 9.5 0 5.8-6.9 9.5-5.4 2.1-11-3-3.4-3.5Z"/>
-</defs>
 <g id="honor-labels" aria-hidden="true" pointer-events="none"></g>
 <g id="markers"></g>
 <g id="placement-drawing" aria-hidden="true" pointer-events="none"></g>

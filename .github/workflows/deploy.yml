@@ -21,6 +21,7 @@ jobs:
 
         env:
           PUSHED_BRANCH: ${{ github.ref_name }}
+          DEPLOY_EVENT: ${{ github.event_name }}
 
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -31,7 +32,7 @@ jobs:
           port: 22
           timeout: 30s
           command_timeout: 30m
-          envs: PUSHED_BRANCH
+          envs: PUSHED_BRANCH,DEPLOY_EVENT
 
           script: |
             set -eu
@@ -54,13 +55,27 @@ jobs:
             fi
 
             echo "Downloading updates..."
+            previous=$(git rev-parse HEAD)
             git pull --ff-only
 
-            echo "Building and starting Docker containers..."
-            docker compose up -d --build --remove-orphans
+            if [ "$DEPLOY_EVENT" = workflow_dispatch ] ||
+               [ -n "$(git diff --name-only "$previous" HEAD -- . ':(exclude)games/rokugan/**' ':(exclude).github/workflows/deploy.yml')" ]; then
+              echo "Building and starting Crossdaun containers..."
+              docker compose up -d --build --remove-orphans
+              docker compose ps
+            fi
 
-            echo "Checking containers..."
-            docker compose ps
+            game_dir=games/rokugan
+            if [ -f "$game_dir/compose.nginx.yaml" ] && {
+              [ "$DEPLOY_EVENT" = workflow_dispatch ] ||
+              [ -n "$(git diff --name-only "$previous" HEAD -- "$game_dir")" ];
+            }; then
+              echo "Building and starting Rokugan..."
+              docker compose --env-file "$game_dir/.env" -f "$game_dir/compose.yaml" \
+                -f "$game_dir/compose.nginx.yaml" up -d --build --wait --wait-timeout 90 game
+              curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8010/healthz
+              echo
+            fi
 
             echo "================================"
             echo "Deployment completed successfully"

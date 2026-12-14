@@ -373,6 +373,7 @@
       ],
       "x": 1413,
       "y": 697,
+      "badgePosition": [1444, 750],
       "coastal": false
     },
     {
@@ -388,6 +389,7 @@
       ],
       "x": 1302,
       "y": 869,
+      "badgePosition": [1244, 816],
       "coastal": true
     },
     {
@@ -486,7 +488,7 @@
     ],
     "island": [
       "Остров",
-      "#c5ad7f"
+      "#a4cfe4"
     ],
     "desertNorth": [
       "Северная пустыня",

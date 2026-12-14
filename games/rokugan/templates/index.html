@@ -22,21 +22,113 @@
   <p>Создайте комнату и отправьте ссылку друзьям.</p>
   <button id="create-room" type="button">Создать комнату</button>
 </div>
-<section id="room-info" hidden>
-  <label for="invite-link">Ссылка на комнату</label>
-  <input id="invite-link" readonly>
-  <button id="copy-link" type="button">Скопировать</button>
-  <span id="copy-status" role="status"></span>
-  <p><a href="/">На главную</a></p>
-</section>
 <div class="game-layout">
 <section hidden id="board"></section>
 <section id="table" hidden>
-  <h2>Участники</h2>
-  <ol id="players"></ol>
+  <div class="table-tools" role="group" aria-label="Инструменты стола">
+    <button id="open-settings" type="button" aria-haspopup="dialog">Настройки</button>
+    <button id="open-guide" type="button" aria-haspopup="dialog">Справочник</button>
+  </div>
+  <div id="turn-indicator" role="status" hidden>
+    <span id="turn-stage"></span>
+    <strong id="turn-player"></strong>
+    <small id="turn-detail"></small>
+  </div>
+  <ul id="players" aria-label="Участники"></ul>
   <div id="actions"></div>
 </section>
 </div>
+<div id="activity-overlay" hidden>
+  <button id="open-history" type="button" aria-haspopup="dialog">Журнал</button>
+  <ol id="recent-activity" aria-live="polite" aria-relevant="additions"></ol>
+</div>
+<div id="card-targeting" hidden>
+  <span id="card-target-prompt" role="status"></span>
+  <select id="card-step-options" aria-labelledby="card-target-prompt" hidden></select>
+  <button id="card-step-pick" type="button" hidden>Выбрать</button>
+  <button id="cancel-card-target" type="button" aria-keyshortcuts="Escape" aria-describedby="card-target-prompt" title="Отменить выбор (Esc)">Отменить выбор</button>
+</div>
+<div id="card-animation" hidden aria-live="polite"></div>
+<div id="game-hand" hidden aria-label="Ваша рука">
+  <div class="hand-group" role="group" aria-labelledby="hand-cards-title">
+    <h2 id="hand-cards-title">Мои карты</h2>
+    <div class="hand-items" id="hand-cards"></div>
+  </div>
+  <div class="hand-group" role="group" aria-labelledby="hand-tokens-title">
+    <h2 id="hand-tokens-title">Мои жетоны</h2>
+    <div class="hand-items" id="hand-tokens"></div>
+  </div>
+  <span id="discard-target" hidden>Сбросить жетон</span>
+  <span id="hand-status" class="visually-hidden" role="status"></span>
+</div>
+<dialog id="goal-dialog" aria-labelledby="goal-title">
+  <h2 id="goal-title">Выбери тайную цель</h2>
+  <div id="goal-options"></div>
+</dialog>
+<dialog id="card-dialog" aria-labelledby="card-title">
+  <div id="card-preview"></div>
+  <h2 id="card-title" class="visually-hidden"></h2>
+  <p id="card-description"></p>
+  <label id="card-target-field" for="card-target"><span id="card-target-label"></span>
+    <select id="card-target"></select>
+  </label>
+  <p id="card-status" role="status"></p>
+  <div class="dialog-actions">
+    <button id="use-card" type="button">Использовать</button>
+    <form method="dialog"><button type="submit">Отложить обратно</button></form>
+  </div>
+</dialog>
+<dialog id="clan-screen" aria-labelledby="screen-title">
+  <div class="screen-header">
+    <h2 id="screen-title">Справочник</h2>
+    <form method="dialog"><button type="submit">Закрыть</button></form>
+  </div>
+  <div class="table-tools" role="group" aria-label="Разделы справочника">
+    <button id="guide-rules" type="button" aria-controls="rules-content" aria-pressed="true">Правила игры</button>
+    <button id="guide-clans" type="button" aria-controls="clans-content" aria-pressed="false">Ширмы кланов</button>
+  </div>
+  <div id="rules-content">
+    <ol>
+      <li><strong>Подготовка.</strong> Выберите тайную цель и по очереди займите свободные провинции. Пустынные земли доступны после стартовой расстановки.</li>
+      <li><strong>Перегруппировка.</strong> Инициатива определяет первого игрока со второго раунда. Пополните руку и по очереди сыграйте карту региона или пропустите. Карты пустынь доступны в начале своего хода в фазе приказов.</li>
+      <li><strong>Приказы.</strong> Выставляйте жетоны по очереди рубашкой вверх. Армия атакует через общую границу, флот со стороны моря, а синоби размещается в центре провинции.</li>
+      <li><strong>Блеф.</strong> Жетон можно положить закрытым в подходящее для другого жетона место. При раскрытии блеф уходит с поля до сражений. Карты и благословения имеют собственные условия розыгрыша.</li>
+      <li><strong>Раскрытие.</strong> Сначала проверяются погром и дипломатия, затем сравнивается сила атакующих с защитой. Провинцию берёт единственный атакующий с наибольшей силой, если она выше защиты.</li>
+      <li><strong>Карты регионов.</strong> После раскрытия контроль всех невыжженных провинций региона даёт его карту, если её ещё не сыграли. При потере полного контроля карта возвращается на поле или переходит новому владельцу.</li>
+      <li><strong>Успешная защита.</strong> Провинция, выдержавшая атаку, получает +1 к чести и +1 к защите на будущие раунды. Такой же бонус даёт армия, флот или синоби, оставшиеся на защите провинции без атаки. Пустынные земли приносят только бонус защиты.</li>
+      <li><strong>Итог.</strong> Число внутри звезды показывает честь провинции с учётом жетонов контроля и карточных бонусов. После пяти раундов к чести провинций прибавляются очки за регионы и тайную цель. При равном счёте сравнивается число регионов, затем провинций.</li>
+    </ol>
+  </div>
+  <div id="clans-content" hidden>
+    <label for="guide-clan">Клан</label>
+    <select id="guide-clan"></select>
+    <h3 id="clan-heading"></h3>
+    <div id="screen-content"></div>
+  </div>
+</dialog>
+<dialog id="table-settings" aria-labelledby="settings-title">
+  <div class="screen-header">
+    <h2 id="settings-title">Настройки стола</h2>
+    <form method="dialog"><button type="submit">Закрыть</button></form>
+  </div>
+  <section id="room-info" hidden>
+    <label for="invite-link">Ссылка на комнату</label>
+    <input id="invite-link" readonly>
+    <button id="copy-link" type="button">Скопировать</button>
+    <span id="copy-status" role="status"></span>
+    <p><a href="/">На главную</a></p>
+  </section>
+  <div id="leave-table"></div>
+</dialog>
+<dialog id="history-dialog" aria-labelledby="history-title">
+  <div class="screen-header">
+    <h2 id="history-title">Журнал действий</h2>
+    <form method="dialog"><button type="submit">Закрыть</button></form>
+  </div>
+  <p id="history-empty" hidden>Действий пока нет.</p>
+  <ol id="activity-history" reversed></ol>
+  <div id="round-history"></div>
+</dialog>
 <p role="alert" id="error"></p>
 </main>
 </body>

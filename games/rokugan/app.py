@@ -137,6 +137,7 @@ def table():
                     state["host"] = next(iter(players), uid)
             else:
                 players[uid]["active"] = False
+                game.record_activity(state, "leave", by=uid)
                 if state["phase"] == "playing" and len(active) <= 2:
                     state["phase"] = "finished"
                     state["finish_reason"] = "concession"
@@ -144,6 +145,17 @@ def table():
         elif action == "start" and state["phase"] == "waiting" and len(active) >= 2 and uid in active and uid == state["host"]:
             state["phase"] = "playing"
             game.begin(state)
+        elif action == "scout_seen" and seat:
+            try:
+                game.acknowledge_scout(state, uid, data.get("event"))
+            except ValueError as exc:
+                error = str(exc)
+        elif action == "card_options" and state["phase"] == "playing" and uid in active:
+            try:
+                _, step = game.card_options(state, uid, data)
+                return jsonify(step=step)
+            except ValueError as exc:
+                return jsonify(error=str(exc)), 409
         elif action == "move" and state["phase"] == "playing" and uid in active:
             try:
                 game.move(state, uid, data)
