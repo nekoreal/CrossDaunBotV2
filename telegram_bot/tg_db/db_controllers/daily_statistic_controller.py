@@ -15,7 +15,9 @@ def add_daily_stat(user_id, stat_type, statistic_date=None):
     if statistic_date is None:
         statistic_date = date.today()
     
-    with session_scope() as session: 
+    with session_scope() as session:
+        # Serialize writes for this user, including the first message of the day.
+        session.query(TelegramUser.id).filter_by(id=user_id).with_for_update().scalar()
         daily = session.query(DailyStatistic).filter_by(
             user_id=user_id,
             date=statistic_date
@@ -169,4 +171,3 @@ def get_group_stats_period(start_date, end_date):
             })
         
         return result
- 

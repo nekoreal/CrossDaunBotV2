@@ -10,13 +10,17 @@ rabbitmq_user = os.getenv("RABBITMQ_USER" )
 rabbitmq_password = os.getenv("RABBITMQ_PASSWORD" )
 rabbitmq_host = os.getenv("RABBITMQ_HOST" )
 
-credentials = PlainCredentials(rabbitmq_user, rabbitmq_password)
-CONNECTION_PARAMS = ConnectionParameters(
-    host=rabbitmq_host,
-    port=5672,
-    virtual_host='/',
-    credentials=credentials
-)
+CONNECTION_PARAMS = None
+if rabbitmq_host and rabbitmq_user and rabbitmq_password:
+    CONNECTION_PARAMS = ConnectionParameters(
+        host=rabbitmq_host,
+        port=5672,
+        virtual_host='/',
+        credentials=PlainCredentials(rabbitmq_user, rabbitmq_password),
+        socket_timeout=3,
+        stack_timeout=5,
+        blocked_connection_timeout=5,
+    )
 
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 DISCORD_GUILD_ID=619593521153966101

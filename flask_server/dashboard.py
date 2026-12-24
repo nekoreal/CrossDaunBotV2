@@ -103,10 +103,7 @@ def stats():
         'device_type': parse_device_type(request.headers.get('User-Agent', '')),
     }
     ]
-    queue_sender("tg_notify",
-                 type="request",
-                 body=user_data,
-                 )
+    queue_sender("tg_notify", type="request", body=user_data)
 
     today = date.today()
     month_start = today.replace(day=1)
