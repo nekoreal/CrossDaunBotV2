@@ -160,6 +160,12 @@ def stats():
     return render_template('statistic.html', data=data, chart=activity_chart(month_start, today, daily_activity))
 
 
+WEEKDAYS = (
+    ('Пн', 'понедельник'), ('Вт', 'вторник'), ('Ср', 'среда'),
+    ('Чт', 'четверг'), ('Пт', 'пятница'), ('Сб', 'суббота'), ('Вс', 'воскресенье'),
+)
+
+
 def activity_chart(start, end, daily):
     days = (end - start).days + 1
     pattern, unit = '%d.%m', 'По дням'
@@ -172,7 +178,8 @@ def activity_chart(start, end, daily):
     counts = {}
     cursor = start
     while cursor <= end:
-        counts[cursor.strftime(pattern)] = [0] * len(ACTIVITY_TYPES)
+        weekday = WEEKDAYS[cursor.weekday()] if days <= 92 else ('', '')
+        counts[cursor.strftime(pattern)] = ([0] * len(ACTIVITY_TYPES), weekday)
         if days > 1096:
             cursor = date(cursor.year + 1, 1, 1)
         elif days > 92:
@@ -180,10 +187,10 @@ def activity_chart(start, end, daily):
         else:
             cursor += timedelta(days=1)
     for day, values in daily.items():
-        bucket = counts[day.strftime(pattern)]
+        bucket, _ = counts[day.strftime(pattern)]
         for index, value in enumerate(values):
             bucket[index] += value
-    points = [(label, sum(values), values) for label, values in counts.items()]
+    points = [(label, sum(values), values, weekday) for label, (values, weekday) in counts.items()]
     return dict(
         points=points, peak=max(point[1] for point in points),
         total=sum(point[1] for point in points), start=start, end=end,

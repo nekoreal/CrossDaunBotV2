@@ -33,7 +33,7 @@ function showPoint(point) {
     point.classList.add('is-current');
 
     const breakdown = chartResult.querySelector('.chart-breakdown');
-    breakdown.querySelector('.breakdown-date').textContent = point.querySelector('.day-tick').textContent;
+    breakdown.querySelector('.breakdown-date').textContent = point.dataset.date;
     const counts = point.dataset.counts.split(',');
     breakdown.querySelectorAll('b').forEach((value, index) => {
         value.textContent = counts[index];

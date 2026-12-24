@@ -14,11 +14,12 @@
 {% if chart.peak %}
     <div class="chart-scroll" tabindex="0" role="region" aria-label="Количество сообщений за выбранный период">
         <ol class="daily-chart">
-            {% for label, count, values in chart.points %}
+            {% for label, count, values, (weekday_short, weekday_name) in chart.points %}
+                {% set date_label = label ~ ', ' ~ weekday_name if weekday_name else label %}
                 <li>
                     <button class="chart-point" type="button" tabindex="{{ '0' if loop.first else '-1' }}"
                             data-counts="{{ values|join(',') }}" aria-describedby="chart-breakdown"
-                            aria-label="{{ label }}, всего {{ count }}">
+                            data-date="{{ date_label }}" aria-label="{{ date_label }}, всего {{ count }}">
                         <span class="bar-track" aria-hidden="true">
                             <span class="bar-value">{{ count }}</span>
                             <span class="bar" style="height: {{ 100 * count / chart.peak }}px; --delay: {{ [loop.index0, 12]|min * 16 }}ms">
@@ -30,7 +31,9 @@
                                 {% endfor %}
                             </span>
                         </span>
-                        <span class="day-tick" aria-hidden="true">{{ label }}</span>
+                        <span class="day-tick" aria-hidden="true">
+                            {{ label }}{% if weekday_short %}<span class="day-weekday">{{ weekday_short }}</span>{% endif %}
+                        </span>
                     </button>
                 </li>
             {% endfor %}

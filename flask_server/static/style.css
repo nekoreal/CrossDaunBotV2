@@ -206,6 +206,7 @@ h1 { margin-top: 3px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.0
 }
 .bar > span { flex-basis: 0; }
 .day-tick { display: block; padding: 4px; }
+.day-weekday { display: block; font-size: .72rem; }
 .chart-breakdown {
     display: flex;
     gap: 8px 18px;
